@@ -231,6 +231,7 @@ import {onCleanup} from 'solid-js';
 import Section from '@components/section';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {getServerTime} from '@stores/serverTime';
+import {isPaymentReceiptOptions, showLocalCheckoutPlaceholder} from '@lib/intelgram/paymentKillSwitch';
 
 export type PopupPaymentOptions = {
   message?: Message.message,
@@ -1011,6 +1012,15 @@ export default function showPaymentPopup(options: PopupPaymentOptions): PopupPay
 }
 
 export async function createPaymentPopup(options: PopupPaymentOptions): Promise<PopupPaymentHandle> {
+  // * IntelGram Phase 0 kill-switch: no real payment can be started from this
+  // * client yet — every checkout is routed to the local placeholder instead.
+  // * Receipts are read-only views of payments that already happened, so they
+  // * pass through. `showStarsPayPopup`/`showPaymentPopup` are only ever reached
+  // * through here in production, so this one interception covers them both.
+  if(!isPaymentReceiptOptions(options)) {
+    return showLocalCheckoutPlaceholder();
+  }
+
   let promise: Promise<PaymentsPaymentForm | PaymentsPaymentReceipt>;
   if(!options.paymentForm && !options.transaction && !options.noPaymentForm) {
     if(options.isReceipt) promise = rootScope.managers.appPaymentsManager.getPaymentReceipt(options.message.peerId, (options.message.media as MessageMedia.messageMediaInvoice).receipt_msg_id || (options.inputInvoice as InputInvoice.inputInvoiceMessage).msg_id);

@@ -172,7 +172,7 @@ declare global {
   type LocalFileError = ApiFileManagerError | ReferenceError | StorageError;
   type LocalErrorType = LocalFileError | NetworkerError | FiltersError | LottieError |
     'UNKNOWN' | 'NO_DOC' | 'MIDDLEWARE' | 'PORT_DISCONNECTED' | 'NO_AUTO_DOWNLOAD' | 'CHAT_PRIVATE' | 'NO_WASM' |
-    'CANCELED' | 'TIMEOUT' | 'TAB_ALREADY_OPEN';
+    'CANCELED' | 'TIMEOUT' | 'TAB_ALREADY_OPEN' | 'PAYMENT_DISABLED';
 
   type ServerErrorType =
     | 'FILE_REFERENCE_EXPIRED'
@@ -336,6 +336,7 @@ declare global {
     | 'WALLET_TRANSFER_CANCELLED'
     | 'WALLET_TRANSFER_EXPIRED'
     | 'WALLET_TRANSFER_REPLACED'
+    | 'WALLET_TRANSFER_DISABLED'
     | 'WALLET_KEY_MISMATCH'
     | 'WALLET_BACKUP_NOT_AVAILABLE'
     | 'WALLET_PROOF_INVALID'

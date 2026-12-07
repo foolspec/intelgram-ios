@@ -797,55 +797,10 @@ export default class AppWalletManager extends AppManager {
     /** a transfer to a user shows in their chat while it is out, as a local message the served one replaces */
     draft?: GramTransferDraftContent
   }): Promise<WalletSentTransfer> {
-    // * what the server takes at most per copy (tdesktop kTransferDataMaxBytes): a bigger one is refused here, before
-    // * anything is shown in the chat
-    const invalid = (data: Uint8Array) => !data?.length || data.length > TRANSFER_DATA_MAX_BYTES;
-    if(invalid(options.dataNormal) || (options.dataGasless && invalid(options.dataGasless))) {
-      // * as the server would refuse it: it never left, nothing to wait for
-      throw Object.assign(makeError('WALLET_TRANSFER_DATA_INVALID'), {code: 400});
-    }
-
-    const randomId = options.randomId || randomLong();
-    let retire: number;
-    if(options.draft && options.userId) {
-      this.createTransferDraft(options.userId, randomId, options.draft);
-      // * from the start, not from an answer that may never come: the served message takes the draft's place, a
-      // * refusal fails it, and one still sending when the transfer can no longer land leaves the chat — so does one
-      // * the server posts nothing for (a recipient who charges for messages more than the transfer is worth)
-      retire = this.retireTransferDraft(randomId);
-    }
-
-    let updates: Updates;
-    // * a receipt pushed while a transfer is on its way may be its own: it is not taken for another session's
-    this.sendsInFlight = (this.sendsInFlight || 0) + 1;
-    try {
-      // * never resent (tdesktop neither): a copy answered with a 5xx may have been broadcast, and a resend could only
-      // * be refused for what the first one did — read as a refusal, that would free the transfer to be paid again
-      updates = await this.apiManager.invokeApi('wallet.sendTransfer', {
-        data_normal: options.dataNormal,
-        data_gasless: options.dataGasless,
-        user_id: options.userId ? this.appUsersManager.getUserInput(options.userId) : {_: 'inputUserEmpty'},
-        random_id: randomId
-      }, {stopTime: Date.now() + SEND_TIMEOUT, floodMaxTimeout: 0, noRetry: true});
-    } catch(err) {
-      if(isDefiniteTransferRefusal(err as ApiError)) {
-        ctx.clearTimeout(retire);
-        this.appMessagesManager.failGramTransferDraft(randomId, (err as ApiError).type);
-      }
-
-      throw err;
-    } finally {
-      this.sendsInFlight -= 1;
-    }
-
-    const sent = this.findSentTransfer(updates);
-    this.rememberOwnReceipts(updates);
-    this.apiUpdatesManager.processUpdateMessage(updates);
-    if(!sent) {
-      throw makeError('WALLET_TRANSFER_RECEIPT_MISSING');
-    }
-
-    return sent;
+    // * IntelGram Phase 0 kill-switch: real Gram transfers are off (the engine
+    // * reads this as a definite refusal, so the transfer is rejected, not left
+    // * uncertain). The local wallet comes later.
+    throw Object.assign(makeError('WALLET_TRANSFER_DISABLED'), {code: 400});
   }
 
   /** a nicety of the chat: whatever goes wrong with it, the signed transfer still goes out */

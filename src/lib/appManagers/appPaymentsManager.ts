@@ -9,7 +9,8 @@ import {
   PaymentsPaymentResult,
   PaymentsStarsStatus,
   StarsAmount,
-  Update
+  Update,
+  Updates
 } from '@layer';
 import {AppManager} from '@appManagers/manager';
 import type {FulfilledReservedStars} from '@lib/rootScope';
@@ -110,15 +111,11 @@ export default class AppPaymentsManager extends AppManager {
     shippingOptionId: string,
     credentials: InputPaymentCredentials,
     tipAmount?: number
-  ) {
-    return this.apiManager.invokeApi('payments.sendPaymentForm', {
-      form_id: formId,
-      invoice,
-      requested_info_id: requestedInfoId,
-      shipping_option_id: shippingOptionId,
-      credentials,
-      tip_amount: tipAmount || undefined
-    }).then(this.processPaymentResult);
+  ): Promise<PaymentsPaymentResult> {
+    // * IntelGram Phase 0 kill-switch (backstop to the checkout interception in
+    // * `createPaymentPopup`): real card payments are off; the local checkout
+    // * (Phase 2) replaces this.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public clearSavedInfo(info?: boolean, credentials?: boolean) {
@@ -204,16 +201,11 @@ export default class AppPaymentsManager extends AppManager {
     });
   }
 
-  public applyGiftCode(slug: string) {
-    // return Promise.reject({type: 'PREMIUM_SUB_ACTIVE_UNTIL_1703345751'});
-
-    return this.apiManager.invokeApiSingleProcess({
-      method: 'payments.applyGiftCode',
-      params: {slug},
-      processResult: (updates) => {
-        this.apiUpdatesManager.processUpdateMessage(updates);
-      }
-    });
+  public applyGiftCode(slug: string): Promise<Updates> {
+    // * IntelGram Phase 0 kill-switch: redeeming a real gift code is off
+    // * (its UI toasts the refusal, as any other refusal); local gift codes
+    // * come with the pretend economy in Phase 2.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public getGiveawayInfo(peerId: PeerId, mid: number) {
@@ -425,11 +417,11 @@ export default class AppPaymentsManager extends AppManager {
   public sendStarsForm(
     invoice: InputInvoice,
     formId: PaymentsPaymentForm['form_id']
-  ) {
-    return this.apiManager.invokeApi('payments.sendStarsForm', {
-      form_id: formId,
-      invoice
-    }).then(this.processPaymentResult);
+  ): Promise<PaymentsPaymentResult> {
+    // * IntelGram Phase 0 kill-switch (backstop to the checkout interception in
+    // * `createPaymentPopup`): real Stars payments are off; the local checkout
+    // * (Phase 2) replaces this.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public getStarsTransactionsByID(transactionId: string, ton?: boolean, refund?: boolean, peerId = this.rootScope.myId) {

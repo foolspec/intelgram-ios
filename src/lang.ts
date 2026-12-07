@@ -442,6 +442,9 @@ const lang = {
   'InviteLinks.Edit': 'Edit Link',
   'InviteLinks.ExpiresCaption': 'This link expires %s.',
   'InviteLinks.Reactivate': 'Reactivate Link',
+  // * IntelGram Phase 0: the local checkout placeholder — local strings, never from the server's pack
+  'IntelGram.LocalCheckout.Title': 'IntelGram local checkout',
+  'IntelGram.LocalCheckout.Text': 'Real payments are turned off in IntelGram. Local Stars checkout arrives in Phase 2.',
   'Notifications.Sound': 'Notification Sound',
   'Notifications.Sound.Sent': 'Message Sent',
   'Notifications.Sound.Volume': 'Sound Volume',

@@ -15,6 +15,7 @@ import {FontKey} from '@components/mediaEditor/types';
 import type {BotConnectionReview} from '@appManagers/appBusinessManager';
 import type {UnconfirmedAuthorization} from '@appManagers/appAccountManager';
 import type {ContactsSortMode} from '@appManagers/utils/users/sortContacts';
+import type {LocalProfileState} from '@lib/intelgram/localProfile';
 
 // Factory tinted ("Dark") collapses onto the first base-color preset (blue) so the accent picker
 // can omit a separate "default" swatch — resetting to factory now reaches the same state the user
@@ -259,6 +260,13 @@ export type State = {
   recentlyClosedChats: PeerId[],
   /** The wallet each profile showed when last opened: the memory of whose address is whose */
   walletAddresses: {[userId: UserId]: string},
+  /**
+   * IntelGram: the account's local profile — its own clone, local Stars/gifts/
+   * Premium, per-peer records. Per-account state, never shared settings, so
+   * nothing of one account leaks into another. Phase 0: the store; later
+   * phases fill it.
+   */
+  localProfile?: LocalProfileState,
   version: typeof STATE_VERSION,
   build: typeof BUILD,
   authState: AuthState,
@@ -656,6 +664,26 @@ export const STATE_INIT: State = {
   recentSearch: [],
   recentlyClosedChats: [],
   walletAddresses: {},
+  // * IntelGram Phase 0: the local profile's empty shape, inlined (not the
+  // * `LOCAL_PROFILE_INIT` import) so this config module has no runtime edge
+  // * into @lib/intelgram/localProfile — that edge would put the local-profile
+  // * module on the page-reload path. Keep in sync with `LOCAL_PROFILE_INIT`;
+  // * the `State` type on `STATE_INIT` catches a missing or extra field.
+  localProfile: {
+    userId: undefined,
+    self: {},
+    peers: {},
+    stars: {
+      balance: 0,
+      ledger: []
+    },
+    gifts: {
+      items: [],
+      collections: []
+    },
+    premium: {},
+    business: {}
+  },
   version: STATE_VERSION,
   build: BUILD,
   authState: {

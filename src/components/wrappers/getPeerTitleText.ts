@@ -7,6 +7,7 @@ import apiManagerProxy from '@lib/apiManagerProxy';
 import rootScope from '@lib/rootScope';
 import type {ActiveAccountNumber} from '@lib/accounts/types';
 import {getOtherAccountManagers} from '@lib/getProxiedManagers';
+import {appState} from '@stores/appState';
 
 export type GetPeerTitleOptions = {
   peerId: PeerId,
@@ -46,6 +47,34 @@ export default async function getPeerTitleText(options: GetPeerTitleOptions): Pr
   if(otherAccountManagers) {
     managers = otherAccountManagers;
     useManagers = true;
+  }
+
+  // * IntelGram Phase 0: a local profile override wins over the server name.
+  // * Only for user peers — channels and groups have no local profile.
+  // * Reads the tab's appState directly: this file is imported by the worker
+  // * proxy, so it must not pull in the reactive localProfile store — that
+  // * would put the store on the page-reload path. The lookup mirrors
+  // * `getLocalProfileOverride` in @lib/intelgram/localProfile; an empty
+  // * record falls through to the server name below, as no override does.
+  if(peerId.isUser()) {
+    const localState = appState.localProfile;
+    const localOverride = localState ? (peerId === rootScope.myId ? localState.self : localState.peers[peerId]) : undefined;
+    if(localOverride) {
+      if(username) {
+        if(localOverride.username) {
+          return '@' + localOverride.username;
+        }
+        // * no override username: fall through to the server one
+      } else {
+        const localTitle = [
+          localOverride.firstName,
+          !onlyFirstName && localOverride.lastName
+        ].filter(Boolean).join(' ').trim();
+        if(localTitle) {
+          return limitSymbols !== undefined ? _limitSymbols(localTitle, limitSymbols, limitSymbols) : localTitle;
+        }
+      }
+    }
   }
 
   let title = '';

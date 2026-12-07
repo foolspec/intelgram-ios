@@ -331,14 +331,11 @@ export class AppReactionsManager extends AppManager {
   // Whether channel/group posts in this peer may carry a paid (star ⭐) reaction —
   // server-driven via channelFull.paid_reactions_available. Used to render an empty
   // paid-reaction button on posts that already have reactions but no paid one yet.
+  //
+  // * IntelGram Phase 0 kill-switch: paid reactions spend real Stars, so none
+  // * are offered until the local version lands in Phase 2.
   public isPaidReactionAvailable(peerId: PeerId): MaybePromise<boolean> {
-    if(peerId.isUser() || !this.appChatsManager.isChannel(peerId.toChatId())) {
-      return false;
-    }
-
-    return callbackify(this.appProfileManager.getChannelFull(peerId.toChatId()), (channelFull) => {
-      return !!channelFull?.pFlags?.paid_reactions_available;
-    });
+    return false;
   }
 
   public getReactions(type: 'recent' | 'top' | 'tags') {
@@ -951,6 +948,18 @@ export class AppReactionsManager extends AppManager {
           can_see_list: canSeeList || undefined
         }
       };
+    }
+
+    // * IntelGram Phase 0 kill-switch: a paid reaction spends real Stars, so it
+    // * never reaches `messages.sendPaidReaction`. What the caller held back for
+    // * this send is the user's again, as on any other refusal — and the message
+    // * keeps the reactions it already had.
+    if(isPaidReaction) {
+      if(reservationId) {
+        this.apiUpdatesManager.releaseReservedStars(reservationId, count);
+      }
+
+      return message.reactions;
     }
 
     // * what the message shows before this reaction is put on it locally

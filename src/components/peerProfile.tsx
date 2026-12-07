@@ -68,6 +68,7 @@ import {showPeerReport} from '@components/popups/reportAd';
 import CommunityPeerDialogList
 from '@components/communities/communityPeerDialogList';
 import getPeerId from '@appManagers/utils/peers/getPeerId';
+import {getLocalOverrideFor} from '@stores/localProfile';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import type {LangPackKey} from '@lib/langPack';
 import type {ChatSetPeerOptions} from '@lib/appImManager';
@@ -868,7 +869,14 @@ PeerProfile.Username = () => {
       return;
     }
 
-    return getPeerActiveUsernames(context.peer as User.user);
+    const serverUsernames = getPeerActiveUsernames(context.peer as User.user);
+    // * IntelGram Phase 0: a local username is shown first; the server ones stay after it
+    const overrideUsername = getLocalOverrideFor(context.peerId)?.username;
+    if(overrideUsername && !serverUsernames.includes(overrideUsername)) {
+      return [overrideUsername, ...serverUsernames];
+    }
+
+    return serverUsernames;
   });
 
   const mainUsername = createMemo(() => usernames()?.[0]);
@@ -1113,7 +1121,8 @@ PeerProfile.Bio = () => {
   const appConfig = useAppConfig();
   const peerTranslation = usePeerTranslation(context.peerId);
 
-  const about = createMemo(() => context.fullPeer?.about);
+  // * IntelGram Phase 0: a local bio wins over the server one
+  const about = createMemo(() => getLocalOverrideFor(context.peerId)?.bio ?? context.fullPeer?.about);
   const bioLanguagePromise = createMemo(() => detectLanguageForTranslation(about()));
 
   const aboutWrapped = createMemo(() => {

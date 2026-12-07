@@ -54,6 +54,7 @@ import {MOUNT_CLASS_TO} from '@config/debug';
 import WeakRefSet from '@helpers/weakRefSet';
 import {hotListen} from '@helpers/hotModule';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {getLocalOverrideFor} from '@stores/localProfile';
 
 const FADE_IN_DURATION = 200;
 const TEST_SWAPPING = 0;
@@ -871,6 +872,65 @@ export const AvatarNew = (props: {
     }
 
     let isSet = false;
+    // * IntelGram Phase 0: a local avatar photo wins over the server one. The
+    // * initials stay underneath while it loads, as on the uncached path; a
+    // * local photo has no video variant and no stories ring of its own — the
+    // * ring is drawn from `storiesSegments` above, as for a server photo.
+    const localOverride = !title && !threadId && peerId !== NULL_PEER_ID ? getLocalOverrideFor(peerId) : undefined;
+    if(localOverride?.photoDataUrl) {
+      let color: string;
+      if(peerId && (peerId !== myId || !isDialog)) {
+        color = getPeerAvatarColorByPeer(peer);
+      }
+
+      const abbr = getPeerInitials(peer);
+      set({
+        abbreviature: documentFragmentToNodes(abbr),
+        color,
+        isForum: _isForum,
+        isSubscribed: _isSubscribed,
+        isMonoforum: !!linkedMonoforumPeer,
+        storiesSegments
+      });
+
+      const image = document.createElement('img');
+      image.className = classNames('avatar-photo', liteMode.isAvailable('animations') && !props.noFadeIn && 'fade-in');
+      image.alt = '';
+      const loadPromise = Promise.resolve(renderImageFromUrl(image, localOverride.photoDataUrl, undefined, false, props.processImageOnLoad)).then(() => {
+        if(!middleware()) {
+          return;
+        }
+
+        _setMedia(image);
+        if(liteMode.isAvailable('animations') && !props.noFadeIn) {
+          setTimeout(() => image.classList.remove('fade-in'), FADE_IN_DURATION);
+        }
+      }, () => {
+        if(middleware()) {
+          setReady(true);
+          readyPromise.resolve();
+          readyThumbPromise.resolve();
+        }
+      });
+
+      if(storiesSegmentsResult && !storiesSegmentsResult.cached) {
+        updateStoriesSegments();
+      }
+
+      // * no photo to show yet: the initials above stand in, as on the uncached path
+      const thumbImage: HTMLImageElement = undefined;
+      const thumbElement: JSX.Element = undefined;
+      return {
+        cached: true,
+        loadPromise,
+        loadThumbPromise: loadPromise,
+        thumbImage,
+        thumbElement,
+        image,
+        element: image
+      };
+    }
+
     if(!avatarRendered && !isAvatarCached) {
       let color: string;
       if(peerId && (peerId !== myId || !isDialog)) {

@@ -10,6 +10,8 @@ import {wrapAdaptiveCustomEmoji} from '@components/wrappers/customEmojiSimple';
 import wrapEmojiStatus from '@components/wrappers/emojiStatus';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {getLocalProfileSnapshot} from '@stores/localProfile';
+import {isLocalPremiumActive, isPeerGiftedPremiumActive} from '@lib/intelgram/localProfile';
 
 export default async function generateTitleIcons({
   peerId,
@@ -34,6 +36,8 @@ export default async function generateTitleIcons({
 }): Promise<{elements: HTMLElement[]; botVerification?: HTMLElement;}> {
   peer ??= apiManagerProxy.getPeer(peerId);
   const elements: HTMLElement[] = [];
+  // * whether a Premium-ish badge is already on: a local Premium adds the star only when none is
+  let premiumIconAdded = false;
   if(!peer) {
     return {elements};
   }
@@ -81,6 +85,7 @@ export default async function generateTitleIcons({
 
       if(!middleware()) return {elements};
       elements.push(container);
+      premiumIconAdded = true;
     } else if((peer as User.user).pFlags.premium && !isPremiumFeaturesHidden) {
       const premiumIcon = generatePremiumIcon();
 
@@ -97,6 +102,20 @@ export default async function generateTitleIcons({
       }
 
       elements.push(premiumIcon);
+      premiumIconAdded = true;
+    }
+  }
+
+  // * IntelGram Phase 0: a local Premium (or a Premium badge gifted to this
+  // * peer) shows the star even when the server says otherwise. It is a badge
+  // * only — it grants no Premium features.
+  if(!noPremiumIcon && !premiumIconAdded) {
+    const localProfile = getLocalProfileSnapshot();
+    const localPremium = peerId === rootScope.myId ?
+      isLocalPremiumActive(localProfile) :
+      isPeerGiftedPremiumActive(localProfile, peerId, rootScope.myId);
+    if(localPremium) {
+      elements.push(generatePremiumIcon());
     }
   }
 
