@@ -1,6 +1,6 @@
 {
-    "name": "Telegram Web",
-    "short_name": "Telegram Web",
+    "name": "IntelGram",
+    "short_name": "IntelGram",
     "id": "/k/",
     "start_url": "./",
     "scope": "./",
