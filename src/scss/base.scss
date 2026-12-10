@@ -434,10 +434,11 @@ body {
 }
 
 @include respond-to(handhelds) {
-  // * iOS look: the tab bar's height — 49 pt plus the home-indicator inset —
-  // * read by the bar itself and by the chat list's bottom spacing
+  // * iOS look: the tab bar's height — the 56 pt floating capsule plus its
+  // * 10 pt gap above the bottom edge, plus the home-indicator inset — read
+  // * by the chat list's bottom spacing
   #page-chats {
-    --ios-tab-bar-height: calc(49px + env(safe-area-inset-bottom, 0px));
+    --ios-tab-bar-height: calc(66px + env(safe-area-inset-bottom, 0px));
   }
 
   // * iOS type scale for the chat list: 17 pt names, 15 pt previews and times.

@@ -2,7 +2,7 @@ import {createMemo, createSignal, For} from 'solid-js';
 import {FOLDER_ID_ALL} from '@appManagers/constants';
 import Badge from '@components/badge';
 import {IconTsx} from '@components/iconTsx';
-import {i18n, LangPackKey} from '@lib/langPack';
+import {i18n, I18n, LangPackKey} from '@lib/langPack';
 import {APP_TABS} from '@lib/appColumns';
 import {useHotReloadGuard} from '@lib/solidjs/hotReloadGuard';
 import type {SliderSuperTabConstructable} from '@components/sliderTab';
@@ -81,34 +81,50 @@ export default function IosTabBar() {
     else openLeftTab(tabs.AppSettingsTab);
   };
 
+  // * the floating capsule of the current iOS app: the pill bar plus a
+  // * separate round Search button, both floating above the bottom edge.
+  // * The badge is red, as on iOS — the CSS turns the primary badge red.
   return (
-    <nav class={styles.bar}>
-      <For each={TABS}>
-        {(tab) => (
-          <button
-            type="button"
-            class={styles.tab}
-            classList={{[styles.selected]: selectedTab() === tab.id}}
-            aria-current={selectedTab() === tab.id ? 'page' : undefined}
-            onClick={() => onTabClick(tab)}
-          >
-            <span class={styles.iconWrap}>
-              <IconTsx icon={tab.icon} class={styles.icon} />
-              {tab.id === 'chats' && (
-                <Badge
-                  tag="span"
-                  size={20}
-                  color="primary"
-                  count={unreadCount()}
-                  format={(count) => count > 99 ? '99+' : '' + count}
-                  class={styles.badge}
-                />
-              )}
-            </span>
-            <span class={styles.label}>{i18n(tab.labelKey)}</span>
-          </button>
-        )}
-      </For>
-    </nav>
+    <div class={styles.wrap}>
+      <nav class={styles.bar}>
+        <For each={TABS}>
+          {(tab) => (
+            <button
+              type="button"
+              class={styles.tab}
+              classList={{[styles.selected]: selectedTab() === tab.id}}
+              aria-current={selectedTab() === tab.id ? 'page' : undefined}
+              onClick={() => onTabClick(tab)}
+            >
+              <span class={styles.iconWrap}>
+                <IconTsx icon={tab.icon} class={styles.icon} />
+                {tab.id === 'chats' && (
+                  <Badge
+                    tag="span"
+                    size={20}
+                    color="primary"
+                    count={unreadCount()}
+                    format={(count) => count > 99 ? '99+' : '' + count}
+                    class={styles.badge}
+                  />
+                )}
+              </span>
+              <span class={styles.label}>{i18n(tab.labelKey)}</span>
+            </button>
+          )}
+        </For>
+      </nav>
+      <button
+        type="button"
+        class={styles.searchBtn}
+        aria-label={I18n.format('Search', true)}
+        onClick={() => {
+          // * the search opens as its field takes the focus
+          document.querySelector<HTMLElement>('#page-chats .input-search input')?.focus();
+        }}
+      >
+        <IconTsx icon="search" class={styles.searchIcon} />
+      </button>
+    </div>
   );
 }

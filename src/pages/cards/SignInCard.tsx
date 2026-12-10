@@ -12,6 +12,7 @@ import focusWhenSettled from '@helpers/dom/focusWhenSettled';
 import placeCaretAtEnd from '@helpers/dom/placeCaretAtEnd';
 import replaceContent from '@helpers/dom/replaceContent';
 import {HelpCountry, HelpCountryCode} from '@layer';
+import mediaSizes from '@helpers/mediaSizes';
 import I18n, {i18n} from '@lib/langPack';
 import AccountController from '@lib/accounts/accountController';
 import commonStateStorage from '@lib/commonStateStorage';
@@ -251,7 +252,9 @@ export default function SignInCard(_props: {spec: Spec}) {
               </svg>
             }
           />
-          <MediaHeader.Title tag="h1" class={styles.signInTitle}>{i18n('Login.Title')}</MediaHeader.Title>
+          {/* iOS look: native iOS titles this screen "Your Phone Number",
+          not "Sign in to Telegram" — handhelds only, desktop keeps the title */}
+          <MediaHeader.Title tag="h1" class={styles.signInTitle}>{i18n(mediaSizes.isMobile ? 'Login.PhoneNumberTitle' : 'Login.Title')}</MediaHeader.Title>
           <MediaHeader.Subtitle class="secondary">{i18n('Login.StartText')}</MediaHeader.Subtitle>
         </MediaHeader>
       }

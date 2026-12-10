@@ -106,9 +106,9 @@
     }
   }
 
-  // * iOS look: the large "Chats" title over the search field — handhelds only,
-  // * hidden on desktop (see the handhelds block below)
-  .ios-chats-title {
+  // * iOS look: the "Chats ★" header row (Edit / title / new-chat / compose)
+  // * is handhelds only — hidden on desktop (see the handhelds block below)
+  .ios-chats-header {
     display: none;
   }
 
@@ -309,26 +309,120 @@
       opacity: 0;
     }
 
-    // * iOS look: the large "Chats" title takes its own row over the search field
+    // * iOS look: the chat-list header as native iOS shows it — one row with
+    // * Edit, a centred "Chats ★" title and new-chat / compose pills, over the
+    // * search field. The desktop burger stays in the DOM (the ⊕ pill clicks
+    // * it) but is not shown on phones.
     .main-search-sidebar-header {
       flex-wrap: wrap;
       row-gap: .25rem;
       padding-block: .5rem;
     }
 
-    .ios-chats-title {
-      display: block;
+    .ios-chats-header {
+      display: flex;
       flex: 1 1 100%;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      min-height: 2.75rem;
       padding-inline: .5rem;
-      font-size: 2.125rem;
-      line-height: 1.2;
-      font-weight: 700;
-      color: var(--primary-text-color);
     }
 
-    // * iOS look: no floating circular compose button — compose lives in the nav bar
+    .ios-chats-title {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 1.0625rem;
+      line-height: 1.3;
+      font-weight: 700;
+      color: var(--primary-text-color);
+      white-space: nowrap;
+    }
+
+    .ios-chats-title-star {
+      margin-inline-start: .125rem;
+      color: #007aff;
+    }
+
+    .ios-chats-header-actions {
+      display: flex;
+      gap: .5rem;
+    }
+
+    // * white pills with a soft shadow, as on iOS — the surface colour keeps
+    // * them right at night too
+    .ios-chats-header-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2rem;
+      height: 2rem;
+      padding: 0 .625rem;
+      border: 0;
+      border-radius: 999px;
+      background-color: var(--surface-color);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 4px 12px rgba(0, 0, 0, .08);
+      color: var(--primary-text-color);
+      font-size: .9375rem;
+      line-height: 1;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .ios-chats-header-icon-btn {
+      width: 2rem;
+      padding: 0;
+    }
+
+    .ios-chats-header-icon {
+      font-size: 1.375rem;
+      line-height: 1;
+    }
+
+    .sidebar-tools-button {
+      display: none !important;
+    }
+
+    // * iOS look: no floating circular compose button — compose lives in the header
     #new-menu {
       display: none !important;
+    }
+
+    // * iOS look: the folder filter row as iOS pill tabs — a flat horizontal
+    // * strip, no card shadow; the active folder is a grey pill with a blue
+    // * count, the rest are plain text with grey counts
+    body.has-horizontal-folders & {
+      .folders-tabs-scrollable {
+        display: block;
+        margin: 0;
+        padding: .125rem .5rem .375rem;
+        box-shadow: none;
+        background-color: transparent;
+      }
+    }
+
+    .folders-tabs-scrollable .menu-horizontal-div-item {
+      border-radius: 999px;
+      padding: .375rem .75rem;
+      color: var(--primary-text-color);
+
+      .menu-horizontal-div-item-background {
+        border-radius: 999px;
+        background-color: rgba(120, 120, 128, .16);
+      }
+
+      &.active {
+        color: var(--primary-text-color);
+
+        .badge {
+          background-color: #007aff;
+        }
+      }
+
+      &:not(.active) .badge {
+        background-color: #8e8e93;
+      }
     }
   }
 

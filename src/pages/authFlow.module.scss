@@ -415,6 +415,11 @@ $corner-button-size: 2.5rem;
 // Desktop is untouched — every rule below lives under `handhelds`.
 @include respond-to(handhelds) {
   .host {
+    // * native iOS signs in on a plain page, not over the chat wallpaper:
+    // * paint the page opaque so the green pattern behind it never shows
+    // * through — it also turns the logo's cut-out plane white, as on iOS
+    background-color: var(--surface-color);
+
     // sentence-case blue filled button (the base `.btn-primary` uppercases)
     :global(.btn-primary) {
       text-transform: none;

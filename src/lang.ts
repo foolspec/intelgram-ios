@@ -5504,6 +5504,7 @@ const lang = {
     'one_value': 'last seen %d hour ago',
     'other_value': 'last seen %d hours ago'
   },
+  'Login.PhoneNumberTitle': 'Your Phone Number',
   'Login.Register.LastName.Placeholder': 'Last Name',
   'LiteMode.Title': 'Power Saving',
   'LiteMode.Key.emoji.Title': 'Emoji Animations',

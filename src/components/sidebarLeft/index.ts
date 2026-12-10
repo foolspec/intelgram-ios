@@ -190,13 +190,67 @@ export class AppSidebarLeft extends SidebarSlider {
     const sidebarHeader = this.sidebarEl.querySelector('.item-main .sidebar-header');
     sidebarHeader.append(this.inputSearch.container);
 
-    // * iOS look: the large "Chats" title over the search field — handhelds only
-    // * (CSS hides it on desktop). `FilterChats` is the plain "Chats" string;
-    // * `Chats` itself is pluralized and needs a count.
+    // * iOS look: the chat-list header as native iOS shows it — handhelds only
+    // * (CSS hides it on desktop). One row: Edit on the left, a centred
+    // * "Chats ★" title, and new-chat / compose pills on the right; the search
+    // * field drops to its own row below. `FilterChats` is the plain "Chats"
+    // * string; `Chats` itself is pluralized and needs a count.
+    const iosChatsHeader = document.createElement('div');
+    iosChatsHeader.className = 'ios-chats-header';
+
+    const iosEditBtn = document.createElement('button');
+    iosEditBtn.type = 'button';
+    iosEditBtn.className = 'ios-chats-header-btn';
+    iosEditBtn.textContent = I18n.format('Edit', true);
+    if(Modes.a11y) iosEditBtn.tabIndex = 0;
+    iosEditBtn.addEventListener('click', () => {
+      // * iOS "Edit" enters the list's multi-select mode: the same call the
+      // * dialog context menu's Select makes, on the first visible row
+      const firstRow = this.chatListContainer.querySelector('.chatlist-chat') as HTMLElement | null;
+      if(firstRow) {
+        appDialogsManager.getSelectionForRow(firstRow)?.toggleByElement(firstRow);
+      }
+    });
+    iosChatsHeader.append(iosEditBtn);
+
     const iosChatsTitle = document.createElement('div');
     iosChatsTitle.className = 'ios-chats-title';
     iosChatsTitle.textContent = I18n.format('FilterChats', true);
-    sidebarHeader.prepend(iosChatsTitle);
+    const iosChatsStar = document.createElement('span');
+    iosChatsStar.className = 'ios-chats-title-star';
+    iosChatsStar.textContent = '★';
+    iosChatsTitle.append(iosChatsStar);
+    iosChatsHeader.append(iosChatsTitle);
+
+    const iosChatsActions = document.createElement('div');
+    iosChatsActions.className = 'ios-chats-header-actions';
+
+    // * the ⊕ pill opens the same menu the desktop burger opens (New Group,
+    // * New Channel, Contacts, Calls, Saved, Settings); the burger itself
+    // * stays in the DOM, hidden on phones, so its menu keeps working
+    const iosNewBtn = document.createElement('button');
+    iosNewBtn.type = 'button';
+    iosNewBtn.className = 'ios-chats-header-btn ios-chats-header-icon-btn';
+    if(Modes.a11y) iosNewBtn.tabIndex = 0;
+    iosNewBtn.append(Icon('plusround', 'ios-chats-header-icon'));
+    iosNewBtn.addEventListener('click', () => this.toolsBtn.click());
+    iosChatsActions.append(iosNewBtn);
+
+    // * the compose pill opens the new-chat menu — the same button the
+    // * floating compose circle opens on desktop
+    const iosComposeBtn = document.createElement('button');
+    iosComposeBtn.type = 'button';
+    iosComposeBtn.className = 'ios-chats-header-btn ios-chats-header-icon-btn';
+    iosComposeBtn.setAttribute('aria-label', I18n.format('ChatAutomation.NewChats', true));
+    if(Modes.a11y) iosComposeBtn.tabIndex = 0;
+    iosComposeBtn.append(Icon('edit', 'ios-chats-header-icon'));
+    iosComposeBtn.addEventListener('click', () => {
+      document.getElementById('new-menu')?.click();
+    });
+    iosChatsActions.append(iosComposeBtn);
+
+    iosChatsHeader.append(iosChatsActions);
+    sidebarHeader.prepend(iosChatsHeader);
 
     this.backBtn = this.sidebarEl.querySelector('.sidebar-back-button') as HTMLButtonElement;
     this.backBtn.setAttribute('aria-label', I18n.format('StarsRating.Back', true));
