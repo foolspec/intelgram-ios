@@ -104,3 +104,18 @@
     }
   }
 }
+
+// ----- iOS look (narrow screens only) ---------------------------------
+// Settings and profile sections become iOS inset-grouped cards: 10pt radius
+// (the 16pt side inset already comes from `--section-padding-inline` on
+// handhelds). Scoped to the settings tab and profile containers so every
+// other section on narrow screens keeps its current look.
+@include respond-to(handhelds) {
+  .settings-container,
+  .profile-container {
+    .sidebar-left-section {
+      border-radius: 10px;
+      box-shadow: none;
+    }
+  }
+}

@@ -428,7 +428,8 @@ const Settings = () => {
           </Scrollable>
         </div>
       </InlinePortal>
-      {peerProfileElement}
+      <h1 class={styles.largeTitle}>{i18n('Settings')}</h1>
+      <div class={styles.selfProfile}>{peerProfileElement}</div>
       <Show when={walletAvailable()}>
         <Section>
           <Row clickable={() => import('@components/wallet').then(({default: showWalletPopup}) => showWalletPopup())}>

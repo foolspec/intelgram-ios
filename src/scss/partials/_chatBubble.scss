@@ -4659,3 +4659,154 @@ $message-out-gradient-phases: 0, 1, 2, 3, 4, 5, 6, 7;
     cursor: pointer;
   }
 }
+
+// =============================================================================
+// iOS look — narrow screens only (max-width 600px, `respond-to(handhelds)`).
+// Outgoing bubbles go from the theme gradient to solid Telegram blue with
+// white text, incoming stay as the theme paints them; radii grow to ~18px,
+// message text to 17pt, date separators to a fixed translucent grey pill.
+// Desktop is untouched: every rule below is scoped to handhelds.
+// =============================================================================
+@include respond-to(handhelds) {
+  // * no gradient on phones: the theme sets these as inline styles on the
+  // * chat, so only `!important` beats them. With the pieces hidden, a bubble
+  // * whose content has a solid background is not cut out of the union
+  // * (`OutgoingGradientUnion.getShape` needs a transparent background), so
+  // * the union empties itself and paints nothing behind the list.
+  .chat {
+    --message-out-gradient-display: none !important;
+    --message-out-gradient-next-display: none !important;
+  }
+
+  // * solid Telegram blue, white text: the background comes from
+  // * `--message-out-background-color` (the bubble's own colour reads it), and
+  // * every accent that reads on it is turned white with it
+  .bubble.is-out {
+    --message-out-background-color: #5288c1;
+    --message-out-primary-color: #fff;
+    --message-out-primary-color-rgb: 255, 255, 255;
+    --message-out-status-color: #fff;
+    --message-out-time-color: rgba(255, 255, 255, .75);
+    --message-out-gradient-light-primary-color: rgba(255, 255, 255, .2);
+    --primary-text-color: #fff;
+
+    &.widget-message {
+      --message-out-gradient-solid-color: #5288c1;
+    }
+  }
+
+  // * the night theme's outgoing blue is darker, as on iOS
+  .night .bubble.is-out {
+    --message-out-background-color: #2b5278;
+
+    &.widget-message {
+      --message-out-gradient-solid-color: #2b5278;
+    }
+  }
+
+  // * ~18px radii, grouped corners kept small — the same selectors as the
+  // * base rules above, later in the file, so they win at equal specificity
+  .bubble-first {
+    --border-start-start-radius: #{$bubble-border-radius-big-ios};
+    --border-start-end-radius: #{$bubble-border-radius-big-ios};
+    --border-end-end-radius: #{$bubble-border-radius-big-ios};
+    --border-end-start-radius: #{$bubble-border-radius-big-ios};
+  }
+
+  .botforum-new-topic-bubble {
+    --border-start-start-radius: #{$bubble-border-radius-big-ios};
+    --border-start-end-radius: #{$bubble-border-radius-big-ios};
+    --border-end-end-radius: #{$bubble-border-radius-big-ios};
+    --border-end-start-radius: #{$bubble-border-radius-big-ios};
+  }
+
+  .bubble {
+    &.is-in {
+      --border-start-start-radius: #{$bubble-border-radius-medium-ios};
+      --border-start-end-radius: #{$bubble-border-radius-big-ios};
+      --border-end-end-radius: #{$bubble-border-radius-big-ios};
+      --border-end-start-radius: #{$bubble-border-radius-medium-ios};
+
+      &.is-group-first, &.is-forced-rounded {
+        --border-start-start-radius: #{$bubble-border-radius-big-ios};
+      }
+
+      &.is-group-last, &.is-forced-rounded {
+        &:not(.can-have-tail) {
+          --border-end-start-radius: #{$bubble-border-radius-big-ios};
+        }
+
+        &.can-have-tail.has-plain-media-tail .attachment {
+          border-end-start-radius: $bubble-border-radius-big-ios;
+        }
+      }
+    }
+
+    &.is-out {
+      --border-start-start-radius: #{$bubble-border-radius-big-ios};
+      --border-start-end-radius: #{$bubble-border-radius-medium-ios};
+      --border-end-end-radius: #{$bubble-border-radius-medium-ios};
+      --border-end-start-radius: #{$bubble-border-radius-big-ios};
+
+      &.is-group-first, &.is-forced-rounded {
+        --border-start-end-radius: #{$bubble-border-radius-big-ios};
+      }
+
+      &.is-group-last, &.is-forced-rounded {
+        &:not(.can-have-tail) {
+          --border-end-end-radius: #{$bubble-border-radius-big-ios};
+        }
+
+        &.can-have-tail.has-plain-media-tail .attachment {
+          border-end-end-radius: $bubble-border-radius-big-ios;
+        }
+      }
+    }
+
+    // * the tail's corner stays square where the tail replaces it, as above
+    &.with-reply-markup {
+      --border-end-start-radius: #{$bubble-border-radius-medium-ios} !important;
+      --border-end-end-radius: #{$bubble-border-radius-medium-ios} !important;
+
+      .service-msg {
+        border-bottom-left-radius: #{$bubble-border-radius-medium-ios};
+        border-bottom-right-radius: #{$bubble-border-radius-medium-ios};
+      }
+    }
+
+    &.just-media .name-with-reply {
+      border-radius: $bubble-border-radius-big-ios;
+    }
+
+    &.has-fake-service .service-msg {
+      border-radius: #{$bubble-border-radius-big-ios};
+    }
+  }
+
+  // * iOS message text is 17pt; never below the size the user picked
+  .bubble .message {
+    font-size: max(var(--messages-text-size), 17px);
+  }
+
+  // * the time's checks read smaller against the 17pt text, as on iOS
+  .bubble .time-sending-status {
+    font-size: 1rem;
+  }
+
+  // * date separators (and the other service pills) are a fixed translucent
+  // * iOS grey, not the theme's highlight colour
+  .bubble.service .service-msg,
+  .bubble.has-fake-service .service-msg {
+    background-color: rgba(0, 0, 0, .35);
+  }
+
+  .night .bubble.service .service-msg,
+  .night .bubble.has-fake-service .service-msg {
+    background-color: rgba(255, 255, 255, .28);
+  }
+
+  .bubble.service.is-date .service-msg {
+    font-size: 13px;
+    line-height: 18px;
+  }
+}

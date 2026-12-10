@@ -1389,3 +1389,135 @@
     }
   }
 }
+
+// ----- iOS look (narrow screens only) ---------------------------------
+// The profile is a full-screen iOS-style push: opaque nav-bar header, large
+// avatar + name below it (never the full-bleed photo with the name overlaid
+// on the gradient), iOS-style action row. The header is always the compact
+// layout the collapsed state already renders — in either collapse state —
+// so scrolling never swaps it back to the photo header. All sections, local
+// data and popups below the header are untouched.
+@include respond-to(handhelds) {
+  .profile-container {
+    // opaque nav-bar header, never the transparent over-photo bar with white
+    // icons (the compact header below has no photo behind the title)
+    &:not(.header-filled) .sidebar-header {
+      background-color: var(--surface-color);
+    }
+
+    &:not(.header-filled).need-white .sidebar-header {
+      .sidebar-header__title,
+      .btn-icon {
+        color: var(--primary-text-color);
+      }
+    }
+
+    // compact header geometry, as the collapsed state lays it out
+    .profile-avatars-container {
+      padding-bottom: max(66%, 276px);
+    }
+
+    .profile-content.has-actions .profile-avatars-container {
+      padding-bottom: calc(max(66%, 276px) + var(--profile-actions-room));
+    }
+
+    .profile-avatars-avatar.active {
+      transform: translateY(-3%) scale(calc(120 / 400));
+      border-radius: 50%;
+    }
+
+    .profile-content.has-actions .profile-avatars-avatar.active {
+      transform: translateY(calc(-3% - var(--profile-actions-room) / 2)) scale(calc(120 / 400));
+    }
+
+    // a topic's icon is already avatar-120 — don't shrink it like a full photo
+    .profile-avatars-container.is-topic .profile-avatars-avatar.active {
+      transform: none;
+    }
+
+    // no photo-header chrome over the compact layout
+    .profile-avatars-gradient,
+    .profile-avatars-tabs,
+    .profile-avatars-arrow,
+    .profile-avatars-pattern {
+      opacity: 0 !important;
+    }
+
+    // the floating story circles would overlap the action row
+    .profile-story-previews-container {
+      display: none;
+    }
+
+    // the pinned gifts orbit the 120pt avatar, as in the collapsed state
+    &:not(.is-collapsed) .profile-pinned-gifts {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+      pointer-events: auto;
+    }
+
+    // name + status centred below the avatar, in page colours — never the
+    // white-over-photo colours the expanded header takes
+    .profile-avatars-info {
+      transform: translateY(-33%);
+      color: var(--primary-text-color);
+
+      .profile-name,
+      .profile-subtitle {
+        inset-inline-start: 50%;
+        transform: translateX(calc(-50% * var(--reflect)));
+      }
+
+      .profile-name {
+        max-width: 21.25rem;
+      }
+
+      .profile-subtitle {
+        color: var(--secondary-text-color);
+      }
+    }
+
+    &.need-white {
+      .profile-avatars-info {
+        color: var(--primary-text-color);
+      }
+
+      .profile-avatars-info .profile-subtitle {
+        color: var(--secondary-text-color);
+      }
+
+      .profile-avatars-container {
+        .verified-icon {
+          &-background {
+            fill: var(--primary-color);
+          }
+
+          &-check {
+            visibility: visible;
+          }
+        }
+      }
+    }
+
+    .has-music .profile-avatars-info {
+      transform: translateY(-10%);
+    }
+
+    // iOS action row: horizontal blue-tinted pills, not vertical tiles
+    .profile-action,
+    &:not(.is-collapsed) .profile-action {
+      flex-direction: row;
+      height: 2.5rem;
+      gap: .375rem;
+      font-size: var(--font-size-14);
+      line-height: var(--line-height-14);
+      background-color: var(--light-primary-color);
+      color: var(--primary-color);
+      text-transform: none;
+      border-radius: 10px;
+
+      .button-icon {
+        font-size: 1.25rem;
+      }
+    }
+  }
+}

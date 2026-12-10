@@ -106,6 +106,12 @@
     }
   }
 
+  // * iOS look: the large "Chats" title over the search field — handhelds only,
+  // * hidden on desktop (see the handhelds block below)
+  .ios-chats-title {
+    display: none;
+  }
+
   @include respond-to(no-floating-left-sidebar) {
     body.has-folders-sidebar & {
       .item-main {
@@ -295,10 +301,34 @@
     width: auto;
     max-width: none;
     margin-inline-end: var(--page-chats-padding);
+    // * iOS look: room for the bottom tab bar under the column
+    margin-bottom: var(--ios-tab-bar-height, 49px);
 
     body:not(.is-left-column-shown) & {
       transform: translate3d(calc(-25vw * var(--reflect)), 0, 0);
       opacity: 0;
+    }
+
+    // * iOS look: the large "Chats" title takes its own row over the search field
+    .main-search-sidebar-header {
+      flex-wrap: wrap;
+      row-gap: .25rem;
+      padding-block: .5rem;
+    }
+
+    .ios-chats-title {
+      display: block;
+      flex: 1 1 100%;
+      padding-inline: .5rem;
+      font-size: 2.125rem;
+      line-height: 1.2;
+      font-weight: 700;
+      color: var(--primary-text-color);
+    }
+
+    // * iOS look: no floating circular compose button — compose lives in the nav bar
+    #new-menu {
+      display: none !important;
     }
   }
 
@@ -725,6 +755,12 @@
     top: .5rem;
     inset-inline-end: .75rem;
     pointer-events: none;
+  }
+
+  @include respond-to(handhelds) {
+    // * iOS look: no folders rail on phones (already hidden below 925 px in
+    // * _foldersSidebar.scss; this pins the handheld behaviour)
+    display: none;
   }
 }
 

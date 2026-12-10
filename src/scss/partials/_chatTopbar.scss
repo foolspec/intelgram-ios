@@ -269,3 +269,82 @@ body.is-pinned-audio-shown, body.is-calling.forwards {
     }
   }
 }
+
+// =============================================================================
+// iOS look — narrow screens only (max-width 600px, `respond-to(handhelds)`).
+// A 44pt nav bar: full-bleed and flat with a hairline, blue back chevron, the
+// avatar + name + status centred between the back button and the right-side
+// actions, call/video icons on the right; the plates sit flush under it as a
+// slim bar instead of a floating card. Desktop is untouched.
+// =============================================================================
+@include respond-to(handhelds) {
+  .topbar {
+    // * full-bleed across the page padding, flat, hairline under it
+    inset-inline: calc(var(--page-chats-padding) * -1);
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 1px solid var(--border-color);
+
+    // * the plates are a slim bar under the nav bar, not a floating card
+    --pinned-container-height: 2.75rem;
+
+    &-floating-plates {
+      // * flush under the nav bar; the 1px gap stays, as a hairline between plates
+      top: var(--chat-topbar-height);
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .sidebar-close-button {
+      color: var(--primary-color);
+    }
+
+    .chat-info-container {
+      justify-content: flex-end;
+    }
+
+    // * above the centred title: a long title's box runs under the right-side
+    // * actions, and the title is positioned over them — the buttons must win
+    .chat-utils {
+      position: relative;
+      z-index: 1;
+    }
+
+    // * centred between the back button and the right-side actions: absolute
+    // * across the bar, its content centred; pointer events only on the person
+    // * itself, so the side buttons still receive their clicks
+    .chat-info {
+      position: absolute;
+      inset-inline: 0;
+      width: auto;
+      padding-inline-start: 0;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .person {
+      pointer-events: auto;
+      max-width: calc(100% - 8rem);
+    }
+
+    .content {
+      padding-inline-start: .5rem;
+    }
+
+    .user-title {
+      font-size: 1.0625rem;
+      line-height: 1.375rem;
+    }
+
+    .person .bottom {
+      font-size: .8125rem;
+      line-height: 1.125rem;
+    }
+  }
+
+  // * no avatar in these types: no leading gap to clear, the title centres
+  .chat:not([data-type="chat"]) .topbar .content {
+    padding-inline-start: 0;
+  }
+}

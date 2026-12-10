@@ -89,6 +89,8 @@ import switchAccount from '@lib/accounts/switchAccount';
 import addAccount from '@lib/accounts/addAccount';
 import uiNotificationsManager from '@lib/uiNotificationsManager';
 import {renderFoldersSidebarContent} from '@components/sidebarLeft/foldersSidebarContent';
+import IosTabBar from '@components/iosTabBar';
+import {renderComponent} from '@helpers/solid/renderComponent';
 import SolidJSHotReloadGuardProvider, {registerHotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {AppChatFoldersTab} from '@components/solidJsTabs/tabs';
 import {SliderSuperTabConstructable} from '@components/sliderTab';
@@ -188,6 +190,14 @@ export class AppSidebarLeft extends SidebarSlider {
     const sidebarHeader = this.sidebarEl.querySelector('.item-main .sidebar-header');
     sidebarHeader.append(this.inputSearch.container);
 
+    // * iOS look: the large "Chats" title over the search field — handhelds only
+    // * (CSS hides it on desktop). `FilterChats` is the plain "Chats" string;
+    // * `Chats` itself is pluralized and needs a count.
+    const iosChatsTitle = document.createElement('div');
+    iosChatsTitle.className = 'ios-chats-title';
+    iosChatsTitle.textContent = I18n.format('FilterChats', true);
+    sidebarHeader.prepend(iosChatsTitle);
+
     this.backBtn = this.sidebarEl.querySelector('.sidebar-back-button') as HTMLButtonElement;
     this.backBtn.setAttribute('aria-label', I18n.format('StarsRating.Back', true));
 
@@ -211,6 +221,22 @@ export class AppSidebarLeft extends SidebarSlider {
       SolidJSHotReloadGuardProvider,
       mainMiddleware
     );
+
+    // * iOS look (handhelds only — the bar hides itself on desktop in CSS):
+    // * the bottom tab bar, mounted once at the bottom of #page-chats. It
+    // * reads its navigation targets from the hot-reload guard at call time,
+    // * so the column-sliding mechanics underneath stay exactly as they are.
+    if(!document.getElementById('ios-tab-bar')) {
+      const tabBarEl = document.createElement('div');
+      tabBarEl.id = 'ios-tab-bar';
+      document.getElementById('page-chats').append(tabBarEl);
+      renderComponent({
+        element: tabBarEl,
+        Component: IosTabBar,
+        middleware: mainMiddleware,
+        HotReloadGuard: SolidJSHotReloadGuardProvider
+      });
+    }
 
     // If it has z-index to early, the browser makes it shift a few times before showing it properly in its position (on very large screens)
     // Doesn't solve the blinking, which doesn't seem to appear when the project is built

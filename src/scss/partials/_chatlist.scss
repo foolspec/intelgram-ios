@@ -969,3 +969,50 @@ ul.chatlist {
     transform: scaleY(1);
   }
 }
+
+// * iOS look, handhelds only: 62 pt avatars, taller rows, 20 pt unread badges.
+// * The row's text offset is `!important` in base.scss, and the avatar box in
+// * _row.scss, so these override with the same weight. The avatar's `--size`
+// * drives the photo and the initials; the stories ring canvas is still drawn
+// * for 54 px by avatarNew, so a ringed avatar's ring sits 4 px inside its edge.
+@include respond-to(handhelds) {
+  .chatlist-chat {
+    &.row-big {
+      min-height: 4.875rem;
+    }
+
+    &.has-folder-tags {
+      min-height: 5.5rem;
+    }
+
+    &.row-with-padding {
+      padding-inline-start: 5.0625rem !important;
+    }
+
+    .row-media-bigger {
+      width: 3.875rem !important;
+      height: 3.875rem !important;
+    }
+
+    .dialog-avatar {
+      --size: 62px;
+    }
+
+    // * the online dot and the group-call dot sit on the avatar's corner
+    .dialog-avatar.is-online:after {
+      inset-inline-start: 3rem;
+      top: 3rem;
+    }
+
+    .dialog-group-call-icon {
+      inset-inline-start: 3.3125rem;
+      top: 3.3125rem;
+    }
+
+    // * iOS unread badge: 20 pt, at the row's trailing edge
+    .dialog-subtitle-badge {
+      --size: 1.25rem;
+      font-size: .75rem;
+    }
+  }
+}

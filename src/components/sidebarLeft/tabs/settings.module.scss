@@ -27,3 +27,113 @@
 .versionOn {
   color: var(--primary-color);
 }
+
+// Large "Settings" title — narrow screens only; hidden on desktop, where the
+// tab header carries the title.
+.largeTitle {
+  display: none;
+}
+
+// ----- iOS look (narrow screens only) ---------------------------------
+// Large title, grouped-grey page, profile cell instead of the collapsing
+// gradient header. Desktop is untouched — every rule below lives under
+// `handhelds`. The profile header is restyled, not replaced: the same
+// `PeerProfile` render is re-laid-out as a cell (60pt avatar at the inline
+// start, name + status beside it, chevron at the trailing edge).
+@include respond-to(handhelds) {
+  // the tab header keeps its search + menu buttons, but the small title goes —
+  // the large title below is the heading now
+  :global(.settings-container .sidebar-header__title) {
+    display: none;
+  }
+
+  // iOS grouped-table page background (light only — night keeps its dark surface)
+  :global(html:not(.night) .settings-container) {
+    background-color: #F2F2F7;
+  }
+
+  .largeTitle {
+    display: block;
+    margin: .25rem 1rem .5rem;
+    font-size: 2.125rem;
+    line-height: 2.5rem;
+    font-weight: var(--font-weight-bold);
+    color: var(--primary-text-color);
+  }
+
+  :global(.settings-container) {
+    :global(.profile-container) {
+      .selfProfile {
+        position: relative;
+
+        // chevron at the cell's trailing edge. Decorative: tapping the header
+        // still opens the photo viewer, as before — it does not open Edit Profile.
+        &::after {
+          content: '›';
+          position: absolute;
+          inset-inline-end: 1rem;
+          top: 2.75rem;
+          transform: translateY(-50%);
+          font-size: 1.5rem;
+          line-height: 1;
+          color: var(--secondary-text-color);
+          pointer-events: none;
+        }
+
+        // the header becomes a single 88px cell row: no gradient, no photo
+        // carousel chrome, no pinned gifts / story previews / music pills
+        :global(.profile-avatars-container) {
+          padding-bottom: 0;
+          min-height: 0;
+          height: 5.5rem;
+        }
+
+        :global(.profile-avatars-gradient),
+        :global(.profile-avatars-tabs),
+        :global(.profile-avatars-arrow),
+        :global(.profile-avatars-pattern),
+        :global(.profile-pinned-gifts),
+        :global(.profile-story-previews-container),
+        :global(.profile-music-container) {
+          display: none;
+        }
+
+        // the full-bleed photo scales down to a 60pt circle at the inline start
+        // (same trick the collapsed header uses, at a cell's size and place)
+        :global(.profile-avatars-avatar.active) {
+          transform: translate(calc(1rem * var(--reflect)), .875rem) scale(calc(60 / 400));
+          transform-origin: top left;
+          border-radius: 50%;
+        }
+
+        // name + status sit beside the avatar, start-aligned, in page colours
+        // (never the white-over-photo colours the expanded header takes)
+        :global(.profile-avatars-info) {
+          inset-inline: 5.75rem 2.5rem;
+          top: 50%;
+          bottom: auto;
+          transform: translateY(-50%);
+          color: var(--primary-text-color);
+        }
+
+        :global(.profile-avatars-info .profile-name),
+        :global(.profile-avatars-info .profile-subtitle) {
+          inset-inline-start: 0;
+          transform: none;
+          text-align: start;
+          max-width: none;
+          margin: 0;
+        }
+
+        :global(.profile-avatars-info .profile-name) {
+          justify-content: flex-start;
+        }
+
+        :global(.profile-avatars-info .profile-subtitle) {
+          justify-content: flex-start;
+          color: var(--secondary-text-color);
+        }
+      }
+    }
+  }
+}

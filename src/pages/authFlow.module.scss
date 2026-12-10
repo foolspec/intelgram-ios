@@ -407,3 +407,78 @@ $corner-button-size: 2.5rem;
   opacity: 0;
   transform: translateX(calc(-24px * var(--reflect)));
 }
+
+// ----- iOS look (narrow screens only) ---------------------------------
+// Full-screen iOS sign-in page instead of the centred desktop card: no card
+// chrome, static logo + large title, rounded grey text fields, sentence-case
+// filled Next button, no QR-login entry and no floating corner buttons.
+// Desktop is untouched — every rule below lives under `handhelds`.
+@include respond-to(handhelds) {
+  .host {
+    // sentence-case blue filled button (the base `.btn-primary` uppercases)
+    :global(.btn-primary) {
+      text-transform: none;
+      border-radius: 12px;
+    }
+
+    :global(.input-wrapper) {
+      margin-top: 1.5rem;
+      gap: 1rem;
+    }
+
+    // iOS rounded grey text fields; the floating label must not paint its
+    // surface-colour chip over the grey fill
+    :global(.input-field-input) {
+      background-color: #F2F2F7;
+      border-color: transparent;
+      border-radius: 12px;
+    }
+
+    :global(.input-field label),
+    :global(.input-field-error-label) {
+      background-color: transparent;
+    }
+
+    :global(html.night) & :global(.input-field-input) {
+      background-color: #1C1C1E;
+    }
+  }
+
+  // no floating corner buttons on the iOS page (theme toggle / back)
+  .closeButton,
+  .themeButton {
+    display: none;
+  }
+
+  // no corner buttons to clear any more
+  .placeholderTop {
+    min-height: 1.5rem;
+  }
+
+  .scrollable {
+    padding: 0 1.5rem;
+  }
+
+  .cardsContainer {
+    width: 100%;
+  }
+
+  // drop the card chrome: the page itself is the surface
+  .card {
+    background-color: transparent;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  // native iOS Telegram has no QR login
+  .qrLoginButton {
+    display: none;
+  }
+
+  // large title over the static logo (the logo itself is already a static SVG,
+  // not the animated sticker other cards use)
+  .card .signInTitle {
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+  }
+}

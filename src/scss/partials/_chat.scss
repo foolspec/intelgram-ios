@@ -1833,3 +1833,105 @@ $bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) -
     }
   }
 }
+
+// =============================================================================
+// iOS look — narrow screens only (max-width 600px, `respond-to(handhelds)`).
+// Desktop layout is untouched: every rule below is scoped to handhelds, and
+// the values it changes are the chat's own variables, so the topbar, the
+// bubbles' padding and the composer move together.
+// =============================================================================
+@include respond-to(handhelds) {
+  .chat {
+    // * 44pt nav bar, 36pt composer, ~17pt field radius; bubbles may span
+    // * nearer the edge (the 89px handheld margin becomes 40px)
+    --chat-topbar-height: 2.75rem;
+    --chat-input-height: 2.25rem;
+    --chat-input-border-radius: 17px;
+    --message-handhelds-margin: 2.5rem;
+
+    .drops-container {
+      // * 44px topbar + 10px padding, as the 56px above is 48px + 8px
+      top: calc(54px + var(--pinned-floating-height) + var(--padding));
+    }
+  }
+
+  // * the row's buttons shrink with the 36pt field, or the field grows back to 48px
+  .chat-input-wrapper {
+    --button-size: 1.75rem;
+  }
+
+  .new-message-wrapper {
+    --commands-size: 1.75rem;
+    --send-as-size: 1.75rem;
+  }
+
+  .new-message-bot-commands {
+    height: 1.75rem;
+    border-radius: .875rem;
+  }
+
+  // * the send arrow lives inside the field's trailing edge: a 28px blue circle,
+  // * not the 40px one — the morphing button keeps every icon it swaps between
+  .chat-input .btn-send {
+    --size: 1.75rem;
+
+    .btn-send-icon-send {
+      font-size: 1.125rem;
+    }
+
+    .btn-send-icon-edit {
+      font-size: 1.5rem;
+    }
+  }
+
+  // * iOS puts the mic to the right of the field while the send arrow is inside
+  // * it: when the morphing button is a mic, the field narrows by the mic's slot
+  // * and the button stands outside it, a plain grey mic. The button is
+  // * absolutely positioned against the field (`.chat-input-wrapper` is the
+  // * positioned ancestor), so the row's `overflow-x: clip` does not clip it.
+  .chat-input-container:has(.btn-send.record),
+  .chat-input-container:has(.btn-send.record-video) {
+    .rows-wrapper-wrapper {
+      margin-inline-end: 2.5rem;
+    }
+
+    .btn-send-container {
+      position: absolute;
+      inset-inline-end: -2.5rem;
+      bottom: 0;
+      width: 2.5rem;
+      height: var(--chat-input-height);
+    }
+
+    .btn-send {
+      --size: 2.25rem;
+      background: none !important;
+      color: var(--secondary-text-color) !important;
+      box-shadow: none;
+
+      @include hover() {
+        background: none !important;
+      }
+    }
+  }
+
+  // * iOS's attach is a plus, not a paperclip: swap the glyph on phones only.
+  // * The icon is a tgico char in the button's text, so the swap is a
+  // * pseudo-element over a silenced glyph; the button itself is untouched.
+  // * (The replacing-media icon takes the plus too — it is the same element.)
+  .chat-input attach-menu-button > .tgico {
+    font-size: 0;
+
+    &::after {
+      content: $tgico-plus;
+      font-family: '#{$tgico-font-family}';
+      font-size: 1.75rem;
+      line-height: 1;
+    }
+  }
+
+  // * iOS message text is 17pt; never below the size the user picked
+  .input-message-input {
+    font-size: max(var(--messages-text-size), 17px);
+  }
+}

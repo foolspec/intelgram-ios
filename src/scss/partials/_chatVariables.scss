@@ -21,6 +21,10 @@ $reply-markup-row-height: $reply-markup-row-min-height + $bubble-margin;
 $bubble-beside-button-width: 38px;
 $bubble-border-radius-medium: 5px;
 $bubble-border-radius-big: 15px;
+// * iOS look (narrow screens only): the bubble radii iOS uses, ~18–20px with
+// * a small inner corner where bubbles group
+$bubble-border-radius-big-ios: 18px;
+$bubble-border-radius-medium-ios: 6px;
 $message-padding-top: 4px;
 $message-padding-bottom: 5px;
 $message-padding-horizontal: 8px;

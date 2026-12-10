@@ -509,3 +509,19 @@ $row-border-radius: $border-radius-medium;
     }
   }
 }
+
+// ----- iOS look (narrow screens only) ---------------------------------
+// In Settings and profiles, rows tighten to iOS height with a hairline
+// between neighbours. Scoped so rows elsewhere on narrow screens are untouched.
+@include respond-to(handhelds) {
+  .settings-container,
+  .profile-container {
+    .row {
+      min-height: 2.75rem;
+    }
+
+    .row + .row {
+      box-shadow: inset 0 1px 0 var(--border-color);
+    }
+  }
+}

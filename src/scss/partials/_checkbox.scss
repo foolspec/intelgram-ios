@@ -454,3 +454,38 @@
     }
   }
 }
+
+// ----- iOS look (narrow screens only) ---------------------------------
+// Toggles become green iOS switches (UISwitch-like: green #34C759 pill, white
+// knob). Narrow-screen override only — the desktop checkbox-field system
+// above is untouched.
+@include respond-to(handhelds) {
+  .checkbox-field-toggle {
+    .checkbox-toggle {
+      --toggle-width: 3.1875rem;
+      width: var(--toggle-width);
+      height: 1.9375rem;
+      background-color: rgba(120, 120, 128, .32);
+      border-width: 0;
+      border-color: transparent;
+
+      &-circle {
+        width: 1.6875rem;
+        height: 1.6875rem;
+        background-color: #fff;
+        transform: translateX(calc(var(--offset) * var(--reflect) * -1)) scale(1);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 1px 1px rgba(0, 0, 0, .16);
+      }
+    }
+
+    [type="checkbox"]:checked:not(.is-fake-disabled) + .checkbox-toggle {
+      background-color: #34C759;
+      border-color: #34C759;
+
+      .checkbox-toggle-circle {
+        background-color: #fff;
+        transform: translateX(calc((var(--toggle-width) - 1.6875rem - .125rem) * var(--reflect))) scale(1);
+      }
+    }
+  }
+}

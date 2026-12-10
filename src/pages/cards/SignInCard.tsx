@@ -251,7 +251,7 @@ export default function SignInCard(_props: {spec: Spec}) {
               </svg>
             }
           />
-          <MediaHeader.Title tag="h1">{i18n('Login.Title')}</MediaHeader.Title>
+          <MediaHeader.Title tag="h1" class={styles.signInTitle}>{i18n('Login.Title')}</MediaHeader.Title>
           <MediaHeader.Subtitle class="secondary">{i18n('Login.StartText')}</MediaHeader.Subtitle>
         </MediaHeader>
       }
@@ -274,7 +274,7 @@ export default function SignInCard(_props: {spec: Spec}) {
         {accountNumber === 1 && <LanguageChangeButton />}
       </div>
       <Button
-        class="btn-primary btn-secondary btn-primary-transparent primary"
+        class={'btn-primary btn-secondary btn-primary-transparent primary ' + styles.qrLoginButton}
         disabled={submitting()}
         onClick={() => navigate({name: 'signQR'})}
         text="Login.QR.Login"

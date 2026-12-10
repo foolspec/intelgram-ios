@@ -1,0 +1,70 @@
+@use "../scss/mixins/respondTo" as *;
+
+// * the iOS tab bar: 49 pt tall plus the home-indicator inset, a translucent
+// * surface with a hairline top border. Hidden everywhere but handhelds, and
+// * while a chat is open — iOS hides the tab bar on a push.
+.bar {
+  display: none;
+
+  @include respond-to(handhelds) {
+    display: flex;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 10;
+    height: var(--ios-tab-bar-height, 49px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background-color: color-mix(in srgb, var(--surface-color) 88%, transparent);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border-color);
+
+    :global(body:not(.is-left-column-shown)) & {
+      display: none;
+    }
+  }
+}
+
+.tab {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #8e8e93;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &.selected {
+    color: #007aff;
+  }
+}
+
+.iconWrap {
+  position: relative;
+  line-height: 1;
+}
+
+.icon {
+  font-size: 1.625rem;
+  line-height: 1;
+}
+
+.label {
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -14px;
+}

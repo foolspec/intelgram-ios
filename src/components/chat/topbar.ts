@@ -975,7 +975,9 @@ export default class ChatTopbar {
     // first peer change) whose `isStatic` was decided before the chat had a type.
 
     this.btnCall = ButtonIcon('phone', {ariaLabel: 'Call'});
+    this.btnCall.classList.add('force-show-on-mobile');
     this.btnGroupCall = ButtonIcon('videochat', {ariaLabel: 'PeerInfo.Action.VoiceChat'});
+    this.btnGroupCall.classList.add('force-show-on-mobile');
     this.btnGroupCallMenu = ButtonMenuToggle({
       buttonOptions: {ariaLabel: 'PeerInfo.Action.VoiceChat'},
       listenerSetter: this.listenerSetter,
@@ -1584,7 +1586,8 @@ export default class ChatTopbar {
       this.pinnedMessage,
       ...(this.plates?.all || [])
     ].filter(Boolean);
-    const TOPBAR_GAP = 8;
+    // * a phone's plates sit flush under the nav bar, with no gap to reserve
+    const TOPBAR_GAP = mediaSizes.isMobile ? 0 : 8;
     const PLATE_DIVIDER = 1;
 
     const visible = containers.filter((container) => container.isVisible());
@@ -1600,7 +1603,11 @@ export default class ChatTopbar {
 
     let platesHeight = 0;
     for(const container of visible) {
-      platesHeight += container.height === 'auto' ? container.container.offsetHeight : container.height;
+      const declaredHeight = container.height === 'auto' ? container.container.offsetHeight : container.height;
+      // * a phone's plates are a slim flush bar (`_chatTopbar.scss`): reserve what
+      // * they render as, not the desktop number they declare — falling back to
+      // * it while a plate has not been laid out yet
+      platesHeight += mediaSizes.isMobile ? (container.container.offsetHeight || declaredHeight) : declaredHeight;
     }
 
     const floatingHeight = count > 0 ? platesHeight + Math.max(0, count - 1) * PLATE_DIVIDER + TOPBAR_GAP : 0;

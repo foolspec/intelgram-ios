@@ -51,6 +51,9 @@
 
   @include respond-to(handhelds) {
     --main-column-border-radius: 0;
+    // * iOS look: San Francisco first on phones — Roboto stays the fallback
+    // * for Android handsets and everywhere the system font is absent
+    --font-regular: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   }
 
   --z-below: -1;
@@ -428,6 +431,33 @@ body {
     width: 100%;
     height: 100%;
   } */
+}
+
+@include respond-to(handhelds) {
+  // * iOS look: the tab bar's height — 49 pt plus the home-indicator inset —
+  // * read by the bar itself and by the chat list's bottom spacing
+  #page-chats {
+    --ios-tab-bar-height: calc(49px + env(safe-area-inset-bottom, 0px));
+  }
+
+  // * iOS type scale for the chat list: 17 pt names, 15 pt previews and times.
+  // * The sizes are `!important` in the base rules below, so these override
+  // * with the same weight.
+  .chatlist-chat {
+    .row-title {
+      font-size: 17px !important;
+      font-weight: 600;
+    }
+
+    &.chatlist-chat-bigger .row-subtitle {
+      font-size: 15px !important;
+    }
+
+    .row-title-right-secondary {
+      font-size: 15px !important;
+      line-height: 1.375rem !important;
+    }
+  }
 }
 
 html.is-ios {
