@@ -872,15 +872,17 @@ export const AvatarNew = (props: {
     }
 
     let isSet = false;
-    // * IntelGram Phase 0: a local avatar photo wins over the server one. The
+    // * IntelGram Phase 1: a local avatar photo wins over the server one. The
     // * initials stay underneath while it loads, as on the uncached path; a
     // * local photo has no video variant and no stories ring of its own — the
     // * ring is drawn from `storiesSegments` above, as for a server photo.
+    // * The switch gates it; a clone's profile colour paints the initials.
     const localOverride = !title && !threadId && peerId !== NULL_PEER_ID ? getLocalOverrideFor(peerId) : undefined;
-    if(localOverride?.photoDataUrl) {
+    const localAvatarColorPeer = localOverride?.profileColor ? {...peer, color: localOverride.profileColor} as User.user : peer;
+    if(localOverride?.photoDataUrl && localOverride.photoEnabled !== false) {
       let color: string;
       if(peerId && (peerId !== myId || !isDialog)) {
-        color = getPeerAvatarColorByPeer(peer);
+        color = getPeerAvatarColorByPeer(localAvatarColorPeer);
       }
 
       const abbr = getPeerInitials(peer);
@@ -928,6 +930,45 @@ export const AvatarNew = (props: {
         thumbElement,
         image,
         element: image
+      };
+    }
+
+    // * IntelGram Phase 1: the cloned peer has no photo — initials only, never
+    // * the account's real server photo (#45). No image to mount; the
+    // * initials set below stand, as on the no-photo path.
+    if(localOverride?.photoHidden && localOverride.photoEnabled !== false) {
+      let color: string;
+      if(peerId && (peerId !== myId || !isDialog)) {
+        color = getPeerAvatarColorByPeer(localAvatarColorPeer);
+      }
+
+      const abbr = getPeerInitials(peer);
+      set({
+        abbreviature: documentFragmentToNodes(abbr),
+        color,
+        isForum: _isForum,
+        isSubscribed: _isSubscribed,
+        isMonoforum: !!linkedMonoforumPeer,
+        storiesSegments
+      });
+      setReady(true);
+      readyPromise.resolve();
+      readyThumbPromise.resolve();
+
+      if(storiesSegmentsResult && !storiesSegmentsResult.cached) {
+        updateStoriesSegments();
+      }
+
+      const thumbImage: HTMLImageElement = undefined;
+      const thumbElement: JSX.Element = undefined;
+      return {
+        cached: true,
+        loadPromise: Promise.resolve(),
+        loadThumbPromise: Promise.resolve(),
+        thumbImage,
+        thumbElement,
+        image: undefined,
+        element: undefined
       };
     }
 

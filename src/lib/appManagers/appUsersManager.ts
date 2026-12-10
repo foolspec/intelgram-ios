@@ -467,6 +467,27 @@ export class AppUsersManager extends AppManager {
     });
   }
 
+  /**
+   * IntelGram Phase 1: cache-only username lookup — the showcase channel
+   * (#50) and clone-by-UID resolve without ever asking the server. Returns
+   * the peer when it is already known (dialogs, contacts, saved peers),
+   * else undefined. Mirrors the cache part of `resolveUsername` above.
+   */
+  public resolveUsernameLocal(username: string) {
+    if(username[0] === '@') {
+      username = username.slice(1);
+    }
+
+    username = username.toLowerCase();
+    const peerId = this.usernames[username];
+    const peer = peerId && this.appPeersManager.getPeer(peerId);
+    if(peer && !(peer as User | Chat.channel).pFlags.min) {
+      return peer;
+    }
+
+    return undefined;
+  }
+
   public resolveUserByUsername(username: string) {
     return callbackify(this.resolveUsername(username), (peer) => {
       return peer?._ === 'user' ? peer : undefined;

@@ -1,0 +1,45 @@
+.photo {
+  padding: 0 16px 8px;
+
+  img {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 16px;
+}
+
+.colors {
+  display: flex;
+  gap: 12px;
+  padding: 8px 16px 16px;
+}
+
+.color {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+
+  &[data-color='red'] { background: #cc5049; }
+  &[data-color='orange'] { background: #d67722; }
+  &[data-color='violet'] { background: #955cdb; }
+  &[data-color='green'] { background: #40a920; }
+  &[data-color='cyan'] { background: #309eba; }
+  &[data-color='blue'] { background: #368ad1; }
+  &[data-color='pink'] { background: #c7508b; }
+}
+
+.active {
+  border-color: var(--primary-color);
+}

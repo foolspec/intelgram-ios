@@ -69,6 +69,7 @@ export async function updateLocalProfile(
     ...patch,
     self: {...current.self, ...(patch.self || {})},
     peers: {...current.peers, ...(patch.peers || {})},
+    cloning: 'cloning' in patch ? patch.cloning : current.cloning,
     stars: {...current.stars, ...(patch.stars || {})},
     gifts: {...current.gifts, ...(patch.gifts || {})},
     premium: {...current.premium, ...(patch.premium || {})},
@@ -87,6 +88,65 @@ export async function setLocalPeerOverride(peerId: PeerId, patch: LocalProfileOv
   }
 
   return updateLocalProfile({peers: {...current.peers, [peerId]: {...current.peers[peerId], ...patch}}}, [peerId]);
+}
+
+/**
+ * Start cloning another profile (#45): my own local fields are stashed in
+ * `cloning.previousSelf` so Stop cloning restores them. The clone record
+ * (from `buildCloneOverride`) becomes my local profile.
+ */
+export async function startCloning(sourceId: UserId, clone: LocalProfileOverride): Promise<void> {
+  const current = getLocalProfileSnapshot();
+  return updateLocalProfile({
+    self: {...clone},
+    cloning: {sourceId, previousSelf: {...current.self}}
+  }, [rootScope.myId]);
+}
+
+/** Stop cloning (#45): my own local fields come back, the clone is gone. */
+export async function stopCloning(): Promise<void> {
+  const current = getLocalProfileSnapshot();
+  return updateLocalProfile({
+    self: {...(current.cloning?.previousSelf ?? {})},
+    cloning: undefined
+  }, [rootScope.myId]);
+}
+
+/**
+ * Clears my whole local profile (#44): every field back to the real one.
+ * `updateLocalProfile` merges `self`, so an empty patch would keep the old
+ * values — every field is named here as `undefined` instead.
+ */
+export async function clearLocalProfile(): Promise<void> {
+  return updateLocalProfile({
+    self: {
+      firstName: undefined,
+      lastName: undefined,
+      bio: undefined,
+      username: undefined,
+      usernames: undefined,
+      uid: undefined,
+      phoneOverride: undefined,
+      photoDataUrl: undefined,
+      photoHidden: undefined,
+      nameEnabled: undefined,
+      bioEnabled: undefined,
+      usernameEnabled: undefined,
+      photoEnabled: undefined,
+      uidEnabled: undefined,
+      phoneEnabled: undefined,
+      profileColor: undefined,
+      badgeMode: undefined,
+      badge: undefined,
+      showVerified: undefined,
+      emojiStatusDocId: undefined,
+      orgVerifyDocId: undefined,
+      personalChannelId: undefined,
+      showcaseChannelUsername: undefined,
+      featuredCollectibleSlug: undefined
+    },
+    cloning: undefined
+  }, [rootScope.myId]);
 }
 
 function notifyLocalProfileChanged(peerIds: PeerId[]) {

@@ -15,7 +15,10 @@ export class UsernameInputField extends InputField {
     invalidText: LangPackKey,
     takenText: LangPackKey,
     availableText: LangPackKey,
-    head?: string
+    head?: string,
+    // * IntelGram Phase 1: local-only availability — the format check is all
+    // * there is, the server availability check never runs (#44)
+    localOnly?: boolean
   };
   public error: ApiError;
 
@@ -62,6 +65,14 @@ export class UsernameInputField extends InputField {
 
   private checkUsername(username: string) {
     if(this.checkUsernamePromise) return;
+
+    // * local-only: a well-formed name is available — no server round trip
+    if(this.options.localOnly) {
+      this.error = undefined;
+      this.setState(InputState.Valid, this.options.availableText);
+      this.options.onChange?.();
+      return;
+    }
 
     this.error = undefined;
     let checkPromise: Promise<any>

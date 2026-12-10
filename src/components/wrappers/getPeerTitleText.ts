@@ -49,7 +49,8 @@ export default async function getPeerTitleText(options: GetPeerTitleOptions): Pr
     useManagers = true;
   }
 
-  // * IntelGram Phase 0: a local profile override wins over the server name.
+  // * IntelGram Phase 1: a local profile override wins over the server name,
+  // * field by field — a value applies only while its switch is not off.
   // * Only for user peers — channels and groups have no local profile.
   // * Reads the tab's appState directly: this file is imported by the worker
   // * proxy, so it must not pull in the reactive localProfile store — that
@@ -61,11 +62,11 @@ export default async function getPeerTitleText(options: GetPeerTitleOptions): Pr
     const localOverride = localState ? (peerId === rootScope.myId ? localState.self : localState.peers[peerId]) : undefined;
     if(localOverride) {
       if(username) {
-        if(localOverride.username) {
+        if(localOverride.username !== undefined && localOverride.usernameEnabled !== false) {
           return '@' + localOverride.username;
         }
         // * no override username: fall through to the server one
-      } else {
+      } else if(localOverride.nameEnabled !== false) {
         const localTitle = [
           localOverride.firstName,
           !onlyFirstName && localOverride.lastName

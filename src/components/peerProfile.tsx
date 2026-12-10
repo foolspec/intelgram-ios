@@ -68,7 +68,8 @@ import {showPeerReport} from '@components/popups/reportAd';
 import CommunityPeerDialogList
 from '@components/communities/communityPeerDialogList';
 import getPeerId from '@appManagers/utils/peers/getPeerId';
-import {getLocalOverrideFor} from '@stores/localProfile';
+import {getLocalOverrideFor, startCloning} from '@stores/localProfile';
+import {buildCloneOverride, cloneProfilePhoto} from '@lib/intelgram/localProfileClone';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import type {LangPackKey} from '@lib/langPack';
 import type {ChatSetPeerOptions} from '@lib/appImManager';
@@ -601,7 +602,15 @@ PeerProfile.PinnedGifts = () => {
 PeerProfile.PersonalChannel = () => {
   const context = useContext(PeerProfileContext);
   const {appDialogsManager, apiManagerProxy, rootScope, i18n} = useHotReloadGuard();
-  const channelId = createMemo(() => (context.fullPeer as UserFull)?.personal_channel_id);
+  const channelId = createMemo(() => {
+    // * IntelGram Phase 1: a cloned personal channel wins over the real one
+    const override = getLocalOverrideFor(context.peerId);
+    if(override?.personalChannelId !== undefined) {
+      return override.personalChannelId;
+    }
+
+    return (context.fullPeer as UserFull)?.personal_channel_id;
+  });
   const chat = createMemo(() => useChat(channelId()));
 
   const list = createMemo(() => {
@@ -717,6 +726,54 @@ PeerProfile.PersonalChannel = () => {
   );
 };
 
+PeerProfile.ShowcaseChannel = () => {
+  const context = useContext(PeerProfileContext);
+  const {rootScope, appImManager, i18n, toastNew} = useHotReloadGuard();
+  const managers = bindManagersToSession(rootScope.managers);
+  const username = createMemo(() => getLocalOverrideFor(context.peerId)?.showcaseChannelUsername);
+  const [peer, setPeer] = createSignal<User.user | Chat.channel>();
+
+  createEffect(() => {
+    const name = username();
+    if(!name) {
+      setPeer(undefined);
+      return;
+    }
+
+    // * cache-only resolve: the showcase channel never asks the server (#50)
+    void managers.appUsersManager.resolveUsernameLocal(name).then((resolved) => {
+      if(username() === name && resolved && (resolved._ === 'user' || resolved._ === 'channel')) {
+        setPeer(resolved);
+      }
+    });
+  });
+
+  const title = createMemo(() => {
+    const resolved = peer();
+    return resolved ? (resolved as Chat.channel).title || ('@' + username()) : '@' + username();
+  });
+
+  const openChannel = () => {
+    const resolved = peer();
+    if(!resolved) {
+      toastNew({langPackKey: 'IntelGramLocalProfile.ShowcaseChannelUnknown'});
+      return;
+    }
+
+    appImManager.setInnerPeer({peerId: resolved.id.toPeerId(resolved._ !== 'user')});
+  };
+
+  return (
+    <Show when={username()}>
+      <Row clickable={openChannel}>
+        <Row.Icon icon="mention_filled" />
+        <Row.Title>{title()}</Row.Title>
+        <Row.Subtitle>{i18n('IntelGramLocalProfile.ShowcaseChannel')}</Row.Subtitle>
+      </Row>
+    </Show>
+  );
+};
+
 PeerProfile.PinnedMusic = () => {
   const context = useContext(PeerProfileContext);
   const {rootScope, i18n} = useHotReloadGuard();
@@ -806,7 +863,12 @@ PeerProfile.Phone = () => {
       return;
     }
 
-    const phone = (context.peer as User.user).phone;
+    // * IntelGram Phase 1: a local phone / anonymous-number override wins
+    // * over the server one; the anonymous detection below still applies.
+    const override = getLocalOverrideFor(context.peerId);
+    const phone = override?.phoneOverride !== undefined && override.phoneEnabled !== false ?
+      override.phoneOverride :
+      (context.peer as User.user).phone;
     if(!phone) {
       return;
     }
@@ -870,10 +932,18 @@ PeerProfile.Username = () => {
     }
 
     const serverUsernames = getPeerActiveUsernames(context.peer as User.user);
-    // * IntelGram Phase 0: a local username is shown first; the server ones stay after it
-    const overrideUsername = getLocalOverrideFor(context.peerId)?.username;
-    if(overrideUsername && !serverUsernames.includes(overrideUsername)) {
-      return [overrideUsername, ...serverUsernames];
+    // * IntelGram Phase 1: local usernames come first — the primary override
+    // * then the extra names — and the server ones stay after them, deduped.
+    // * The switch gates all of them.
+    const override = getLocalOverrideFor(context.peerId);
+    if(override?.usernameEnabled !== false) {
+      const localUsernames = [
+        ...(override?.username ? [override.username] : []),
+        ...(override?.usernames ?? [])
+      ].filter((username) => !serverUsernames.includes(username));
+      if(localUsernames.length) {
+        return [...localUsernames, ...serverUsernames];
+      }
     }
 
     return serverUsernames;
@@ -1057,6 +1127,12 @@ PeerProfile.PeerId = () => {
       return;
     }
 
+    // * IntelGram Phase 1: a local UID override wins over the real id.
+    const override = getLocalOverrideFor(context.peerId);
+    if(override?.uid !== undefined && override.uidEnabled !== false) {
+      return '' + override.uid;
+    }
+
     return '' + Math.abs(context.peerId);
   });
 
@@ -1121,8 +1197,11 @@ PeerProfile.Bio = () => {
   const appConfig = useAppConfig();
   const peerTranslation = usePeerTranslation(context.peerId);
 
-  // * IntelGram Phase 0: a local bio wins over the server one
-  const about = createMemo(() => getLocalOverrideFor(context.peerId)?.bio ?? context.fullPeer?.about);
+  // * IntelGram Phase 1: a local bio wins over the server one; the switch gates it
+  const about = createMemo(() => {
+    const override = getLocalOverrideFor(context.peerId);
+    return override?.bio !== undefined && override.bioEnabled !== false ? override.bio : context.fullPeer?.about;
+  });
   const bioLanguagePromise = createMemo(() => detectLanguageForTranslation(about()));
 
   const aboutWrapped = createMemo(() => {
@@ -1662,6 +1741,23 @@ PeerProfile.Actions = () => {
     onClick: () => shareContact(peerId),
     verify: () => canShareContact(peerId)
   }, {
+    // * IntelGram Phase 1: clone this profile (#45) — a local copy of what is
+    // * visible to me, never a fetch; my own fields are stashed for Stop cloning
+    icon: 'copy',
+    text: 'IntelGramLocalProfile.CloneProfile',
+    onClick: async() => {
+      const managers = bindManagersToSession(rootScope.managers);
+      const user = context.peer as User.user;
+      const clone = buildCloneOverride(user, context.fullPeer as UserFull.userFull);
+      const photoDataUrl = await cloneProfilePhoto(managers, peerId, user).catch((): undefined => undefined);
+      await startCloning(peerId.toUserId(), {
+        ...clone,
+        ...(photoDataUrl ? {photoDataUrl} : {photoHidden: true})
+      });
+      toastNew({langPackKey: 'IntelGramLocalProfile.CloneProfileDone'});
+    },
+    verify: () => isUser && peerId !== rootScope.myId
+  }, {
     // * someone not in my contacts is blocked and anyone unblocked from the rows below
     icon: 'lock',
     text: 'BlockUser',
@@ -2148,6 +2244,7 @@ PeerProfile.MainSection = () => {
     <Show when={!(context.isBotforum && context.threadId)}>
       <PeerProfile.Phone />
       <PeerProfile.Username />
+      <PeerProfile.ShowcaseChannel />
       <PeerProfile.Location />
       <PeerProfile.Bio />
       <PeerProfile.PeerId />

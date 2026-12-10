@@ -1,31 +1,73 @@
 /**
- * IntelGram Phase 0 — the local profile.
+ * IntelGram Phase 1 — local profile: the override fields.
  *
- * The per-account, on-device overlay every later phase builds on: the account's own
- * profile clone (name, bio, username, photo), its local Stars balance + ledger, its
- * local gifts + collections, its local Premium state, and the per-peer records friends
- * need (a Premium badge gifted to a friend, a gift rendered on their profile).
+ * Extends the Phase 0 overlay with the per-field switches, UID / anonymous
+ * number, extra usernames, badge overrides, showcase channel and clone state
+ * the local-profile editors need. Everything here is still local-only:
+ * nothing is sent to Telegram, and no value is read from the server.
  *
- * Everything here is local-only: nothing is sent to Telegram, and no value is read
- * from the server. The shape is deliberately minimal but complete enough for the
- * later phases — a field whose shape is still open says so.
+ * Enable switches: a value applies only while its flag is not `false`.
+ * An `undefined` flag with a value present means enabled — that is how
+ * Phase 0 data reads, and how the UI writes a field it never switched off.
+ * Turning a switch off keeps the stored value, so turning it back on
+ * restores it; "clear" deletes the value itself.
  */
+import type {PeerColor} from '@layer';
+
+/** The primary badge a manual badge override shows. `hide` shows none. */
+export type LocalBadgeOverride = 'hide' | 'premium' | 'verified' | 'scam' | 'fake' | 'direct';
 
 export type LocalProfileOverride = {
   firstName?: string,
   lastName?: string,
   bio?: string,
   username?: string,
+  /** Up to 20 extra usernames (#41). The primary username stays `username`. */
+  usernames?: string[],
+  /** Local UID override, display-only (#40). Never the account's real id. */
+  uid?: number,
+  /** Anonymous number / visible phone display override (#42). */
+  phoneOverride?: string,
   /**
    * A `data:` URL of the local avatar photo, as a picker will store it in Phase 1.
    * A `blob:`/`http(s):` URL is runtime-only and must never be persisted.
    */
   photoDataUrl?: string,
   /**
+   * The cloned peer has no photo: show no photo at all (initials), instead of
+   * falling back to the account's real server photo (#45).
+   */
+  photoHidden?: boolean,
+  /**
    * Until when (unix seconds) this peer shows the Premium badge — gift Premium,
    * badge only. It never grants Premium features.
    */
-  giftedPremiumUntil?: number
+  giftedPremiumUntil?: number,
+  /** Per-field enable switches: a value applies only while its flag is not `false`. */
+  nameEnabled?: boolean,
+  bioEnabled?: boolean,
+  usernameEnabled?: boolean,
+  photoEnabled?: boolean,
+  uidEnabled?: boolean,
+  phoneEnabled?: boolean,
+  /** The cloned peer's profile colour (#45): avatar + name colour. */
+  profileColor?: PeerColor,
+  /** #49: `automatic` follows the real Telegram badge state; `manual` uses `badge` below. */
+  badgeMode?: 'automatic' | 'manual',
+  /** The primary badge in manual mode. `undefined` in manual mode hides it. */
+  badge?: LocalBadgeOverride,
+  /** Extra verified check in manual mode, beside the primary badge. */
+  showVerified?: boolean,
+  /** Custom-emoji document id for the emoji status (#49), rendered through the native custom-emoji renderer. */
+  emojiStatusDocId?: DocId,
+  /** Custom-emoji document id for the organization-verification symbol (#49). */
+  orgVerifyDocId?: DocId,
+  /** The cloned peer's personal channel (#45). */
+  personalChannelId?: ChatId,
+  /** Local showcase channel (#50): the `@channel` username, resolved read-only. */
+  showcaseChannelUsername?: string,
+  /** The cloned peer's featured collectible slug (#45; rendered by Phase 3). */
+  featuredCollectibleSlug?: string
 };
 
 export type LocalStarsLedgerEntry = {
@@ -81,6 +123,14 @@ export type LocalProfileState = {
   self: LocalProfileOverride,
   /** Per-peer records, keyed by peer id: friends' badge-only Premium, gifted rendering. */
   peers: {[peerId: PeerId]: LocalProfileOverride},
+  /**
+   * An active profile clone (#45): whose profile is cloned, and my own local
+   * fields before the clone, so Stop cloning restores them.
+   */
+  cloning?: {
+    sourceId: UserId,
+    previousSelf: LocalProfileOverride
+  },
   stars: {
     balance: number,
     ledger: LocalStarsLedgerEntry[]
@@ -100,6 +150,7 @@ export const LOCAL_PROFILE_INIT: LocalProfileState = {
   userId: undefined,
   self: {},
   peers: {},
+  cloning: undefined,
   stars: {
     balance: 0,
     ledger: []
@@ -112,6 +163,21 @@ export const LOCAL_PROFILE_INIT: LocalProfileState = {
   business: {}
 };
 
+/** A value applies while its enable flag is not `false`; an absent flag means on. */
+export function localFieldApplies(value: unknown, enabledFlag?: boolean): boolean {
+  return value !== undefined && enabledFlag !== false;
+}
+
+/** The local name that applies, honouring the name switch — `undefined` when none. */
+export function getEffectiveLocalName(override?: LocalProfileOverride): {firstName?: string, lastName?: string} | undefined {
+  if(!override || override.nameEnabled === false) {
+    return undefined;
+  }
+
+  const {firstName, lastName} = override;
+  return firstName !== undefined || lastName !== undefined ? {firstName, lastName} : undefined;
+}
+
 /** Whether an override actually changes anything: an empty record is no override. */
 export function hasLocalProfileOverride(override?: LocalProfileOverride): boolean {
   return !!override && (
@@ -119,8 +185,21 @@ export function hasLocalProfileOverride(override?: LocalProfileOverride): boolea
     override.lastName !== undefined ||
     override.bio !== undefined ||
     override.username !== undefined ||
+    (override.usernames !== undefined && override.usernames.length > 0) ||
+    override.uid !== undefined ||
+    override.phoneOverride !== undefined ||
     override.photoDataUrl !== undefined ||
-    override.giftedPremiumUntil !== undefined
+    override.photoHidden === true ||
+    override.giftedPremiumUntil !== undefined ||
+    override.profileColor !== undefined ||
+    override.badgeMode !== undefined ||
+    override.badge !== undefined ||
+    override.showVerified !== undefined ||
+    override.emojiStatusDocId !== undefined ||
+    override.orgVerifyDocId !== undefined ||
+    override.personalChannelId !== undefined ||
+    override.showcaseChannelUsername !== undefined ||
+    override.featuredCollectibleSlug !== undefined
   );
 }
 
@@ -139,6 +218,11 @@ export function getLocalProfileOverride(
 
   const override = peerId === myId ? state.self : state.peers[peerId];
   return hasLocalProfileOverride(override) ? override : undefined;
+}
+
+/** Whether the account is currently cloning another profile (#45). */
+export function isCloning(state: LocalProfileState | undefined): boolean {
+  return !!state?.cloning;
 }
 
 /** Whether the account's local Premium is active right now. */

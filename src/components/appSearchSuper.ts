@@ -4,6 +4,8 @@ import {DIALOG_LIST_ELEMENT_TAG, DialogDom} from '@components/dialogElement';
 import {logger} from '@lib/logger';
 import rootScope from '@lib/rootScope';
 import {commitSearchGroups, createSearchGroup, destroySearchRows, getSearchTransitionDuration, SearchGroup, SearchGroupType} from '@components/searchGroup';
+import {getLocalProfileSnapshot} from '@stores/localProfile';
+import type {LocalProfileOverride} from '@lib/intelgram/localProfile';
 import {horizontalMenu} from '@components/horizontalMenu';
 import LazyLoadQueue from '@components/lazyLoadQueue';
 import sequentialDom from '@helpers/sequentialDom';
@@ -1965,6 +1967,65 @@ export default class AppSearchSuper {
     }
   }
 
+  /**
+   * IntelGram Phase 1: UID / phone search over already-loaded peers (#56) —
+   * cache-only, never a server lookup. A peer found by its local UID override
+   * or local phone matches too.
+   */
+  private async findLocalPeerByIdOrPhone(query: string): Promise<PeerId | undefined> {
+    const digits = query.replace(/\D/g, '');
+    if(!digits) {
+      return undefined;
+    }
+
+    const managers = bindManagersToSession(this.managers);
+    // * a bare number is a user id; a +number is a phone, not an id
+    if(!query.trim().startsWith('+')) {
+      const userId = Number(digits);
+      if(userId) {
+        const user = await managers.appUsersManager.getUser(userId);
+        if(user) {
+          return user.id.toPeerId(false);
+        }
+      }
+    }
+
+    // * the local records: a local UID or phone override matches its peer
+    const localProfile = getLocalProfileSnapshot();
+    const matches = (override: LocalProfileOverride | undefined) => {
+      if(!override) {
+        return false;
+      }
+
+      if(override.uid !== undefined && String(override.uid) === digits) {
+        return true;
+      }
+
+      const phone = override.phoneOverride?.replace(/\D/g, '');
+      return !!phone && phone === digits;
+    };
+
+    if(matches(localProfile.self)) {
+      return rootScope.myId;
+    }
+
+    for(const peerId of Object.keys(localProfile.peers)) {
+      if(matches(localProfile.peers[peerId as unknown as PeerId])) {
+        return peerId.toPeerId();
+      }
+    }
+
+    // * a loaded peer's real phone — the whole cached users map, one pass
+    const users = await managers.appUsersManager.getUsers();
+    for(const user of Object.values(users)) {
+      if(user.phone && user.phone.replace(/\D/g, '') === digits) {
+        return user.id.toPeerId(false);
+      }
+    }
+
+    return undefined;
+  }
+
   private loadChats() {
     const renderedPeerIds: Set<PeerId> = new Set();
     const middleware = this.middleware.get();
@@ -2160,6 +2221,15 @@ export default class AppSearchSuper {
         .then((value) => {
           if(value) {
             return setResults(value.dialogs.map((d) => d.peerId), this.searchGroups.contacts);
+          }
+        }),
+
+        // * IntelGram Phase 1: UID / phone search over already-loaded peers (#56)
+        this.findLocalPeerByIdOrPhone(query)
+        .then(onLoad)
+        .then((peerId) => {
+          if(peerId && this.searchGroups.localId) {
+            return setResults([peerId], this.searchGroups.localId);
           }
         })
       ]);

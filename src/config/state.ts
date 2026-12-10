@@ -673,6 +673,7 @@ export const STATE_INIT: State = {
     userId: undefined,
     self: {},
     peers: {},
+    cloning: undefined,
     stars: {
       balance: 0,
       ledger: []

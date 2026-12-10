@@ -159,6 +159,14 @@ export const AppEditProfileTab =
   });
 (AppEditProfileTab as any).noSame = true;
 
+// * IntelGram Phase 1: the local profile editors — name, username, bio, UID,
+// * phone, photo, badges, showcase channel and cloning, all local-only
+export const AppIntelGramLocalProfileTab =
+  scaffoldSolidJSTab({
+    title: 'IntelGramLocalProfile.Title',
+    getComponentModule: () => import('../sidebarLeft/tabs/intelgramLocalProfile')
+  });
+
 
 export function getBusinessHoursInitArgs(): BusinessHoursTabPayload {
   return {

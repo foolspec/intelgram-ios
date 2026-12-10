@@ -71,6 +71,7 @@ import flatten from '@helpers/array/flatten';
 import {AttachMenuBot, EmojiStatus, User} from '@layer';
 import {Middleware, MiddlewareHelper} from '@helpers/middleware';
 import wrapEmojiStatus from '@components/wrappers/emojiStatus';
+import getPeerTitleText from '@components/wrappers/getPeerTitleText';
 import {makeMediaSize} from '@helpers/mediaSize';
 import ReactionElement from '@components/chat/reaction';
 import setBlankToAnchor from '@lib/richTextProcessor/setBlankToAnchor';
@@ -150,7 +151,7 @@ export class AppSidebarLeft extends SidebarSlider {
 
   private newBtnMenu: HTMLElement;
 
-  private searchGroups: {[k in 'contacts' | 'globalContacts' | 'messages' | 'people' | 'recent']: SearchGroup} = {} as any;
+  private searchGroups: {[k in 'contacts' | 'localId' | 'globalContacts' | 'messages' | 'people' | 'recent']: SearchGroup} = {} as any;
   public searchSuper: AppSearchSuper;
   private searchInitResult: SearchInitResult;
   private get isSearchActive() {
@@ -879,14 +880,15 @@ export class AppSidebarLeft extends SidebarSlider {
         const accountButtons: typeof buttons = [];
         for(const accountNumber of accountNumbers) {
           if(accountNumber === getCurrentAccount()) {
-            const user = await managers.appUsersManager.getSelf();
             accountButtons.push({
               avatarInfo: {
                 accountNumber: getCurrentAccount(),
                 peerId: rootScope.myId.toPeerId(),
                 active: true
               },
-              regularText: wrapUserName(user),
+              // * IntelGram Phase 1: the account switcher shows my local name (#51);
+              // * the avatar above already follows the AvatarNew chokepoint
+              regularText: wrapEmojiText(limitSymbols(await getPeerTitleText({peerId: rootScope.myId.toPeerId()}), 15, 18)),
               onClick: () => {
                 closeTabsBefore(() => {
                   this.createTab(AppSettingsTab).open();
@@ -1264,6 +1266,8 @@ export class AppSidebarLeft extends SidebarSlider {
     const middleware = searchMiddlewareHelper.get();
     this.searchGroups = {
       contacts: createSearchGroup({name: 'SearchAllChatsShort', type: 'contacts', onFound: close, middleware}),
+      // * IntelGram Phase 1: UID / phone matches over already-loaded peers (#56)
+      localId: createSearchGroup({name: 'IntelGramLocalProfile.FoundByIdOrPhone', type: 'contacts', onFound: close, middleware}),
       globalContacts: createSearchGroup({name: 'GlobalSearch', type: 'contacts', onFound: close, middleware}),
       messages: createSearchGroup({name: 'SearchMessages', type: 'messages', middleware}),
       people: createSearchGroup({name: false, type: 'contacts', className: 'search-group-people', autonomous: false, onFound: close, noIcons: true, middleware, scrollableX: true}),
