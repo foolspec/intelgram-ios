@@ -417,7 +417,12 @@ $corner-button-size: 2.5rem;
   .host {
     // * native iOS signs in on a plain page, not over the chat wallpaper:
     // * paint the page opaque so the green pattern behind it never shows
-    // * through — it also turns the logo's cut-out plane white, as on iOS
+    // * through — it also turns the logo's cut-out plane white, as on iOS.
+    // * The wallpaper layer is absolutely positioned, so it paints above a
+    // * static host; lifting the host into its own stacking context puts
+    // * the page over the wallpaper instead.
+    position: relative;
+    z-index: 1;
     background-color: var(--surface-color);
 
     // sentence-case blue filled button (the base `.btn-primary` uppercases)
