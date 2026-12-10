@@ -33,7 +33,11 @@ describe('Chat.sendReaction: a star tap', () => {
   beforeEach(async() => {
     vi.useFakeTimers();
     showStarsPopup.mockClear();
-    // * the account's balance, as the stars store asks it
+    // * the account's balance, as the stars store asks it: IntelGram Phase 2 —
+    // * the tab's balance is the local one
+    const {setAppStateSilent} = await import('@stores/appState');
+    const {LOCAL_PROFILE_INIT} = await import('@lib/intelgram/localProfile');
+    setAppStateSilent('localProfile', {...LOCAL_PROFILE_INIT, stars: {balance: BALANCE, ledger: []}});
     rootScope.managers = makeStarsRootScope({stars: '' + BALANCE, ton: '0'}).managers as any;
     const stars = useStars();
     await vi.waitFor(() => expect(+stars()).toBe(BALANCE));

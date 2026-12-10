@@ -67,7 +67,15 @@ export type LocalProfileOverride = {
   /** Local showcase channel (#50): the `@channel` username, resolved read-only. */
   showcaseChannelUsername?: string,
   /** The cloned peer's featured collectible slug (#45; rendered by Phase 3). */
-  featuredCollectibleSlug?: string
+  featuredCollectibleSlug?: string,
+  /**
+   * Stars gifted to this peer, locally (Phase 2; rendered by Phase 3): the
+   * total gifted and the last gift's date, unix seconds.
+   */
+  giftedStars?: {
+    total: number,
+    lastDate: number
+  }
 };
 
 export type LocalStarsLedgerEntry = {
@@ -133,7 +141,11 @@ export type LocalProfileState = {
   },
   stars: {
     balance: number,
-    ledger: LocalStarsLedgerEntry[]
+    ledger: LocalStarsLedgerEntry[],
+    /** Last claim of each Earn quest, unix seconds (Phase 2; once a day each). */
+    quests?: {[questId: string]: number},
+    /** The demo card's saved holder name (Phase 2). */
+    savedCard?: {holderName?: string}
   },
   gifts: {
     items: LocalGiftItem[],

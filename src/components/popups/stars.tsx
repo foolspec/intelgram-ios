@@ -1,12 +1,21 @@
 /* @refresh reload */
 
 import PopupElement, {createPopup} from '@components/popups/indexTsx';
-import {InputInvoice, MessageMedia, PaymentsPaymentForm, Photo, Document, StarsTopupOption, StarsTransaction, StarsTransactionPeer, MessageExtendedMedia, ChatInvite, StarsSubscription, StarsGiftOption, InputStorePaymentPurpose, WebDocument} from '@layer';
+import {MessageMedia, PaymentsPaymentForm, Photo, Document, StarsTopupOption, StarsTransaction, StarsTransactionPeer, MessageExtendedMedia, ChatInvite, StarsSubscription, WebDocument} from '@layer';
 import I18n, {i18n, LangPackKey} from '@lib/langPack';
 import Section from '@components/section';
-import {createMemo, createRoot, createSignal, For, JSX, Show, untrack} from 'solid-js';
+import {createEffect, createMemo, createRoot, createSignal, For, JSX, Show, untrack} from 'solid-js';
 import paymentsWrapCurrencyAmount, {formatNanoton} from '@helpers/paymentsWrapCurrencyAmount';
 import {createPaymentPopup, PopupPaymentHandle} from '@components/popups/payment';
+import showLocalStarsCheckout from '@components/popups/localStarsCheckout';
+import showLocalStarsWithdrawal from '@components/popups/localStarsWithdrawal';
+import {LOCAL_STARS_TOPUP_OPTIONS, LOCAL_STARS_QUESTS, computeLocalStarsProceeds, localStarsEarningsByDay, isLocalStarsQuestClaimed, type LocalStarsQuestId} from '@lib/intelgram/localStars';
+import {claimLocalStarsQuest} from '@stores/localStars';
+import {getLocalProfileSnapshot, useLocalProfile} from '@stores/localProfile';
+import type {LocalStarsLedgerEntry} from '@lib/intelgram/localProfile';
+import {getLabelDate, getLabelTime} from '@lib/tchart/format';
+import themeController from '@helpers/themeController';
+import {FontFamily} from '@config/font';
 import useStars, {prefetchStars} from '@stores/stars';
 import wrapPeerTitle from '@components/wrappers/peerTitle';
 import {createLoadableList} from '@components/sidebarRight/tabs/statistics';
@@ -49,6 +58,7 @@ import {getMiddleware} from '@helpers/middleware';
 import ListenerSetter from '@helpers/listenerSetter';
 import {ScrollableContextValue} from '@components/scrollable2';
 import {onCleanup} from 'solid-js';
+import type TChart from '@lib/tchart/chart';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {StarsStackedStars, StarsBalance, StarsAmount, StarsChange} from '@components/stars/starsAmount';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
@@ -360,7 +370,19 @@ export function StarsTransactionsList(props: {
         const rendered = await Promise.all(transactions.map((transaction) => renderStarsTransaction(transaction, props.middleware, props.peerId)));
         if(!props.middleware()) return;
         transactions.forEach((transaction) => seen.add(key(transaction)));
-        setRows((rows) => [...rows, ...rendered]);
+        // * IntelGram Phase 2 — the local ledger merges into the first page:
+        // * local entries are rendered with their own titles and sorted in
+        // * with the server's by date, newest first. Later pages append the
+        // * server's older entries after them.
+        const dated = transactions.map((transaction, index) => ({date: transaction.date, element: rendered[index]}));
+        if(!offset && !props.ton && !props.peerId) {
+          const localEntries = getLocalProfileSnapshot().stars.ledger
+            .filter((entry) => inbound === undefined || (inbound ? entry.amount > 0 : entry.amount < 0))
+            .map((entry) => ({date: entry.date, element: renderLocalStarsLedgerEntry(entry, props.middleware)}));
+          dated.push(...localEntries);
+          dated.sort((a, b) => b.date - a.date);
+        }
+        setRows((rows) => [...rows, ...dated.map((item) => item.element)]);
         setEnded(!status.next_offset || status.next_offset === offset);
         offset = status.next_offset;
       } catch(err) {
@@ -402,6 +424,157 @@ export function StarsTransactionsList(props: {
 
 /** So `starsPay` can take away whichever Stars popup is open when it finishes. */
 export const STARS_POPUP_KIND = Symbol('stars-popup');
+
+/**
+ * IntelGram Phase 2 — the local Stars sections of My Stars: the Earn quests,
+ * the Statistics panel with its earnings chart, and the local ledger rows
+ * merged into the history. Server rows keep the native renderer; local rows
+ * carry the desktop's titles, which the server classifier cannot express.
+ */
+const localStarsLedgerKindKeys: Record<LocalStarsLedgerEntry['kind'], LangPackKey> = {
+  topup: 'Stars.TopUp',
+  gift_sent: 'StarsGiftSent',
+  gift_received: 'StarsGiftReceived',
+  earn: 'IntelGram.Stars.Earn.Title',
+  withdraw: 'IntelGram.Stars.Withdraw.Title',
+  convert: 'Stars.Transaction.GiftConverted',
+  spend: 'Stars.Transaction.Payment'
+};
+
+export function renderLocalStarsLedgerEntry(entry: LocalStarsLedgerEntry, middleware: Middleware) {
+  return createRoot((dispose) => {
+    middleware.onDestroy(dispose);
+
+    let container: HTMLDivElement;
+    (
+      <Row
+        ref={container}
+        class="transaction-row"
+        noWrap
+        style={{'grid-template-columns': '3.5rem minmax(0, 1fr) auto'}}
+      >
+        <Row.Title><b>{entry.title}</b></Row.Title>
+        <Row.Midtitle>{i18n(localStarsLedgerKindKeys[entry.kind])}</Row.Midtitle>
+        <Row.Subtitle>{formatFullSentTime(entry.date)}</Row.Subtitle>
+        <Row.RightContent><StarsChange stars={entry.amount} /></Row.RightContent>
+        <Row.Media size="abitbigger">
+          <div class="popup-stars-transaction-media">{Icon('star')}</div>
+        </Row.Media>
+      </Row>
+    );
+
+    return container;
+  });
+}
+
+let localTChartPromise: Promise<void>;
+let localTChart: typeof TChart;
+function ensureLocalTChart() {
+  return localTChartPromise ??= import('@lib/tchart/chart').then((module) => {
+    localTChart = module.default;
+  });
+}
+
+function LocalStarsEarnSection() {
+  const claimQuest = async(questId: LocalStarsQuestId) => {
+    const claimed = await claimLocalStarsQuest(questId);
+    if(!claimed) return;
+
+    const quest = LOCAL_STARS_QUESTS.find((quest) => quest.id === questId);
+    toastNew({langPackKey: 'IntelGram.Stars.Earn.ClaimedToast', langPackArguments: [quest.amount]});
+  };
+
+  return (
+    <Section name="IntelGram.Stars.Earn.Title">
+      <div class="section-caption">{i18n('IntelGram.Stars.Earn.About')}</div>
+      <For each={LOCAL_STARS_QUESTS}>{(quest) => {
+        const profile = useLocalProfile();
+        const claimed = createMemo(() => isLocalStarsQuestClaimed(profile, quest.id));
+        return (
+          <Row clickable={claimed() ? undefined : () => void claimQuest(quest.id)}>
+            <Row.Icon icon="star" />
+            <Row.Title>{i18n(quest.titleKey as LangPackKey)}</Row.Title>
+            <Row.RightContent>
+              {claimed() ? i18n('IntelGram.Stars.Earn.Claimed') : i18n('IntelGram.Stars.Earn.Reward', [quest.amount])}
+            </Row.RightContent>
+          </Row>
+        );
+      }}</For>
+    </Section>
+  );
+}
+
+function LocalStarsStatisticsSection() {
+  const profile = useLocalProfile();
+  const proceeds = createMemo(() => computeLocalStarsProceeds(profile));
+  const days = createMemo(() => localStarsEarningsByDay(profile));
+  let chartContainer: HTMLDivElement;
+  let chartRendered = false;
+
+  createEffect(() => {
+    const earnings = days();
+    if(!earnings.length || chartRendered || !chartContainer) return;
+    chartRendered = true;
+
+    void ensureLocalTChart().then(() => {
+      if(!chartContainer) return;
+      type T = ConstructorParameters<typeof TChart>[0]['data'];
+      localTChart.render({
+        container: chartContainer,
+        data: {
+          columns: [['x', ...earnings.map((day) => day.day * 1000)], ['y0', ...earnings.map((day) => day.amount)]],
+          colors: {y0: '#F5C344'},
+          types: {y0: 'line'},
+          names: {y0: I18n.format('IntelGram.Stars.Statistics.ChartName', true)},
+          hidden: [],
+          getLabelDate,
+          getLabelTime,
+          tooltipOnHover: true
+        } as unknown as T,
+        settings: {
+          darkMode: themeController.isNight(),
+          ALL_LABEL: I18n.format('Chart.Tooltip.All', true),
+          DATES_SIDE: 'left',
+          DATES_WEIGHT: 'normal',
+          DATES_FONT_SIZE: 14,
+          ZOOM_TEXT: I18n.format('ZoomOut', true),
+          FONT: {
+            family: FontFamily,
+            bold: '500',
+            normal: '400'
+          }
+        }
+      });
+    });
+  });
+
+  return (
+    <Section name="IntelGram.Stars.Statistics.Title">
+      <Row>
+        <Row.Title>{i18n('IntelGram.Stars.Statistics.Balance')}</Row.Title>
+        <Row.RightContent>{proceeds().total}</Row.RightContent>
+      </Row>
+      <Row>
+        <Row.Title>{i18n('IntelGram.Stars.Statistics.Available')}</Row.Title>
+        <Row.RightContent>{proceeds().available}</Row.RightContent>
+      </Row>
+      <Row>
+        <Row.Title>{i18n('IntelGram.Stars.Statistics.Lifetime')}</Row.Title>
+        <Row.RightContent>{proceeds().lifetime}</Row.RightContent>
+      </Row>
+      <Row clickable={showLocalStarsWithdrawal}>
+        <Row.Icon icon="star" />
+        <Row.Title>{i18n('IntelGram.Stars.Statistics.Withdraw')}</Row.Title>
+      </Row>
+      <Show when={days().length}>
+        <div style={{height: '240px'}} ref={chartContainer} />
+      </Show>
+      <Show when={!days().length}>
+        <div class="section-caption">{i18n('IntelGram.Stars.Statistics.Empty')}</div>
+      </Show>
+    </Section>
+  );
+}
 
 export type PopupStarsOptions = {
   paymentForm?: PaymentsPaymentForm.paymentsPaymentFormStars,
@@ -462,7 +635,8 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
     hide();
   }};
 
-  let options$: (StarsTopupOption | StarsGiftOption)[];
+  // * IntelGram Phase 2 — the options are always the local top-up table
+  let options$: StarsTopupOption[];
   let appConfig$: MTAppConfig;
   let purchaseBlocked: boolean;
   let toppedUp: boolean;
@@ -640,65 +814,35 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
                 class="popup-stars-option"
                 classList={{invisible: option.pFlags.extended && !extended(), full: isFullWidth()}}
                 style={{transform: `translate(${translateX()}, ${translateY()})`}}
-                onClick={async() => {
+                onClick={() => {
                   if(busy) {
                     return;
                   }
 
                   busy = true;
 
-                  const purpose: InputStorePaymentPurpose = options.giftPeerId ? {
-                    _: 'inputStorePaymentStarsGift',
-                    amount: option.amount,
-                    currency: option.currency,
-                    stars: option.stars,
-                    user_id: await managers.appUsersManager.getUserInput(options.giftPeerId.toUserId())
-                  } : {
-                    _: 'inputStorePaymentStarsTopup',
-                    amount: option.amount,
-                    currency: option.currency,
-                    stars: option.stars,
-                    spend_purpose_peer: purposePeerId ?
-                      await managers.appPeersManager.getInputPeerById(purposePeerId) :
-                      undefined
-                  };
+                  // * IntelGram Phase 2 — a package opens the local checkout,
+                  // * never a server invoice: the demo Amex card for a top-up,
+                  // * the local balance for a gift.
+                  const popup = checkout = showLocalStarsCheckout({
+                    option,
+                    giftPeerId: options.giftPeerId
+                  });
+                  if(closed) popup.cancelIfUnshown();
 
-                  const inputInvoice: InputInvoice = {
-                    _: 'inputInvoiceStars',
-                    purpose
-                  };
-                  try {
-                    const paymentForm = await managers.appPaymentsManager.getPaymentForm(inputInvoice);
-                    // * closed while the form was on its way: nothing is bought from a window no longer there
-                    if(!closed) {
-                      const popup = checkout = await createPaymentPopup({
-                        inputInvoice,
-                        paymentForm
-                      });
-                      if(closed) popup.cancelIfUnshown();
+                  popup.addEventListener('finish', (result) => {
+                    // * one package's checkout at a time: another is picked once it has ended, and it is let go
+                    if(checkout === popup) checkout = undefined;
+                    busy = false;
+                    if(result === 'paid') {
+                      toppedUp = true;
 
-                      popup.addEventListener('finish', (result) => {
-                        // * one package's checkout at a time: another is picked once it has ended, and it is let go
-                        if(checkout === popup) checkout = undefined;
-                        busy = false;
-                        if(result === 'paid') {
-                          toppedUp = true;
-
-                          if(options.onTopup) {
-                            hide();
-                            options.onTopup(+option.stars);
-                          }
-                        }
-                      });
-                      return;
+                      if(options.onTopup) {
+                        hide();
+                        options.onTopup(+option.stars);
+                      }
                     }
-                  } catch(err) {
-                    console.error('stars error', err);
-                    // * nothing is said over what came after a window no longer there
-                    if(!closed) toastNew({langPackKey: 'Error.AnError'});
-                  }
-
-                  busy = false;
+                  });
                 }}
               >
                 <div class="popup-stars-option-title"><span dir="ltr">{`+${option.stars}`}</span>{iconsElements}</div>
@@ -784,6 +928,8 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
           </Section>
         )}
         {!!subscriptionsLoader().count && subscriptionsSection}
+        {!options.ton && <LocalStarsEarnSection />}
+        {!options.ton && <LocalStarsStatisticsSection />}
         {transactionsSection}
       </>
     );
@@ -894,7 +1040,10 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
         return options.giftPeerId ? createStarsParticles() : undefined;
       })(),
       options.peerId || options.paymentForm?.bot_id || options.giftPeerId ? wrapPeerTitle({peerId: options.peerId || options.giftPeerId || options.paymentForm.bot_id.toPeerId(false)}) : undefined,
-      options.giftPeerId ? managers.appPaymentsManager.getStarsGiftOptions(options.giftPeerId.toUserId()) : managers.appPaymentsManager.getStarsTopupOptions(),
+      // * IntelGram Phase 2 — the top-up packages come from the local table,
+      // * never from `getStarsTopupOptions` / `getStarsGiftOptions`: gifting
+      // * reuses the same 15 packages as topping up.
+      LOCAL_STARS_TOPUP_OPTIONS,
       options.giftPeerId && (async() => {
         const avatar = avatarNew({peerId: options.giftPeerId, size: 100, middleware: middleware});
         await avatar.readyThumbPromise;

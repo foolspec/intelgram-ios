@@ -3,9 +3,7 @@ import {PaymentsStarsStatus} from '@layer';
 import makeStarsBalance, {starsStatus} from '@/tests/helpers/starsBalance';
 import '@helpers/peerIdPolyfill';
 import RepayRequestHandler from '@appManagers/utils/repayRequestHandler';
-import {SEND_PAID_WITH_STARS_DELAY} from '@appManagers/constants';
 import type {ConfirmedPaymentResult} from '@components/chat/paidMessagesInterceptor';
-import deferredPromise from '@helpers/cancellablePromise';
 
 /**
  * A paid message or a paid reaction that can still be undone holds its stars back in the tab
@@ -138,6 +136,11 @@ describe('Stars held back for an undoable paid send', () => {
 describe('The tab\'s held-back stars', () => {
   it('are let go once when both the stars and the TON balances are shown', async() => {
     const {default: useStars, reserveStars} = await import('@stores/stars');
+    // * IntelGram Phase 2 — the tab's balance is the local one: the server's
+    // * balance in the event is ignored, only the fulfilled reservation lets go
+    const {setAppStateSilent} = await import('@stores/appState');
+    const {LOCAL_PROFILE_INIT} = await import('@lib/intelgram/localProfile');
+    setAppStateSilent('localProfile', {...LOCAL_PROFILE_INIT, stars: {balance: 100, ledger: []}});
     const stars = useStars();
     useStars(true); // * Settings shows both
     await vi.waitFor(() => expect(stars()).toBe(100));
@@ -148,7 +151,7 @@ describe('The tab\'s held-back stars', () => {
 
     fake.rootScope.dispatchEvent('stars_balance', {balance: 90, fulfilledReservedStars: {[first]: 10}, ton: false});
 
-    expect(stars()).toBe(80); // * 90 less the 10 still held back
+    expect(stars()).toBe(90); // * the local 100 less the 10 still held back; the server's 90 is ignored
   });
 });
 
@@ -160,6 +163,10 @@ describe('Stars held back in one tab of the account', () => {
     const rootScope: any = makeStarsRootScope({stars: '100', ton: '0'});
     vi.doMock('@lib/rootScope', () => ({default: rootScope}));
     const store = await import('@stores/stars');
+    // * IntelGram Phase 2 — the tab's balance is the local one
+    const {setAppStateSilent} = await import('@stores/appState');
+    const {LOCAL_PROFILE_INIT} = await import('@lib/intelgram/localProfile');
+    setAppStateSilent('localProfile', {...LOCAL_PROFILE_INIT, stars: {balance: 100, ledger: []}});
     const stars = store.default();
     await vi.waitFor(() => expect(stars()).toBe(100));
     return {store, rootScope, stars};
@@ -185,8 +192,8 @@ describe('Stars held back in one tab of the account', () => {
 
     h.updates.processPaidMessageUpdate({paidStars: 10, reservationId: reservationA});
 
-    expect(a.stars()).toBe(90); // * spent
-    expect(b.stars()).toBe(80); // * 90 less the 10 it still holds back
+    expect(a.stars()).toBe(100); // * its own held back let go; the local balance is not overwritten
+    expect(b.stars()).toBe(90); // * the local 100 less the 10 it still holds back
   });
 
   it('are let go by a send of their own turned away for want of stars, not by another tab\'s', async() => {
@@ -259,89 +266,20 @@ describe('Stars held back in one tab of the account', () => {
     return {repay, repayCallback, register};
   }
 
-  // * a send paid again from two tabs at once: the worker sends it once, for the tab that confirmed it first
-  it('for a send another tab paid again first are let go, its batch ended as it stands', async() => {
+  // * IntelGram Phase 2 — paid messages are off: a send to a paid chat is turned away at once, in
+  // * either tab, holding nothing back and spending nothing — so there is no repay race left to run
+  it('for a paid message is turned away at once, holding nothing back', async() => {
     const {repay, repayCallback, register} = makeRepay();
-    const request = register(1);
+    register(1);
     const a = await openPayingTab(repay);
     const b = await openPayingTab(repay);
-    vi.useFakeTimers();
 
-    try {
-      const paidA = await a.interceptor.prepareStarsForPayment(1);
-      const paidB = await b.interceptor.prepareStarsForPayment(1);
-      expect([a.stars(), b.stars()]).toEqual([0, 0]);
-
-      await a.interceptor.confirmRepayRequests([request], paidA as ConfirmedPaymentResult);
-      await b.interceptor.confirmRepayRequests([request], paidB as ConfirmedPaymentResult);
-
-      expect(repayCallback).toHaveBeenCalledTimes(1);
-      expect(repayCallback).toHaveBeenCalledWith({confirmedPaymentResult: paidA});
-      expect(a.stars()).toBe(0); // * until the payment goes through
-      expect(b.stars()).toBe(100);
-
-      // * the batch of the tab that came second neither sends nor undoes what is the other tab's
-      await vi.advanceTimersByTimeAsync(SEND_PAID_WITH_STARS_DELAY);
-      expect(a.sendQueuedPaidMessages).toHaveBeenCalledTimes(1);
-      expect(b.sendQueuedPaidMessages).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('for the part of a batch another tab paid again first are let go, the rest still held back', async() => {
-    const {repay, register} = makeRepay();
-    const first = register(1);
-    const second = register(1);
-    const a = await openPayingTab(repay);
-    const b = await openPayingTab(repay);
-    a.rootScope.dispatchEvent('stars_balance', {balance: 300, ton: false});
-    b.rootScope.dispatchEvent('stars_balance', {balance: 300, ton: false});
-    vi.useFakeTimers();
-
-    try {
-      await a.interceptor.confirmRepayRequests([first], await a.interceptor.prepareStarsForPayment(1) as ConfirmedPaymentResult);
-      const paidB = await b.interceptor.prepareStarsForPayment(2);
-      expect(b.stars()).toBe(100);
-
-      await b.interceptor.confirmRepayRequests([first, second], paidB as ConfirmedPaymentResult);
-      expect(b.stars()).toBe(200); // * 300 less the 100 the second send still holds back
-
-      await vi.advanceTimersByTimeAsync(SEND_PAID_WITH_STARS_DELAY);
-      expect(b.sendQueuedPaidMessages).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('for a send another tab paid again first are let go, a later batch left as it is', async() => {
-    const {repay, register} = makeRepay();
-    const request = register(1);
-    const a = await openPayingTab(repay);
-    const late = deferredPromise<boolean>(); // * the worker's word on this tab's confirmation, on its way
-    const b = await openPayingTab(repay, (id, result) => late.then(() => repay.confirmRepayRequest(id, result)));
-    b.rootScope.dispatchEvent('stars_balance', {balance: 300, ton: false});
-    vi.useFakeTimers();
-
-    try {
-      await a.interceptor.confirmRepayRequests([request], await a.interceptor.prepareStarsForPayment(1) as ConfirmedPaymentResult);
-      const confirming = b.interceptor.confirmRepayRequests([request], await b.interceptor.prepareStarsForPayment(1) as ConfirmedPaymentResult);
-
-      // * meanwhile the batch is undone, and a new send starts one of its own
-      (b.interceptor as any).pendingUndoableMessage.abort();
-      expect(b.stars()).toBe(300);
-      await b.interceptor.prepareStarsForPayment(1);
-      expect(b.stars()).toBe(200);
-
-      late.resolve(true);
-      await confirming;
-
-      expect(b.stars()).toBe(200); // * the new send's stars still held back, its batch still going
-      await vi.advanceTimersByTimeAsync(SEND_PAID_WITH_STARS_DELAY);
-      expect(b.sendQueuedPaidMessages).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
+    const paidA = await a.interceptor.prepareStarsForPayment(1);
+    const paidB = await b.interceptor.prepareStarsForPayment(1);
+    expect(paidA).toBe((a.interceptor as any).constructor.PaymentRejectedSymbol);
+    expect(paidB).toBe((b.interceptor as any).constructor.PaymentRejectedSymbol);
+    expect([a.stars(), b.stars()]).toEqual([100, 100]);
+    expect(repayCallback).not.toHaveBeenCalled();
   });
 
   it('of an album are let go part by part, as its parts go through', async() => {
@@ -349,9 +287,9 @@ describe('Stars held back in one tab of the account', () => {
     const reservation = a.store.reserveStars(30); // * three messages of 10
 
     h.updates.processPaidMessageUpdate({paidStars: 20, reservationId: reservation});
-    expect(a.stars()).toBe(80 - 10);
+    expect(a.stars()).toBe(90); // * the local 100 less the 10 still held back; the server's balance is ignored
 
     h.updates.processPaidMessageUpdate({paidStars: 10, reservationId: reservation});
-    expect(a.stars()).toBe(70);
+    expect(a.stars()).toBe(100);
   });
 });

@@ -10,6 +10,7 @@ import {inputStarGiftEquals} from '@appManagers/utils/gifts/inputStarGiftEquals'
 import getUniqueGiftAttributes from '@appManagers/utils/gifts/getUniqueGiftAttributes';
 import getWornGiftSlug from '@appManagers/utils/gifts/getWornGiftSlug';
 import {randomLong} from '@helpers/random';
+import makeError from '@helpers/makeError';
 import createSerializedQueue, {SerializedQueue} from '@helpers/createSerializedQueue';
 import noop from '@helpers/noop';
 
@@ -497,28 +498,9 @@ export default class AppGiftsManager extends AppManager {
   }
 
   public async convertGift(gift: InputSavedStarGift) {
-    await this.apiManager.invokeApiSingle('payments.convertStarGift', {
-      stargift: gift
-    });
-    this.rootScope.dispatchEvent('star_gift_update', {input: gift, converted: true});
-
-    // * the server does not edit the gift's message, so it is marked here for its bubble to say so
-    if(gift._ !== 'inputSavedStarGiftUser') return;
-    const mid = this.appMessagesIdsManager.generateMessageId(gift.msg_id);
-    const message = this.appMessagesManager.getMessageById(mid) as Message.messageService;
-    if(message?._ !== 'messageService' || message.action._ !== 'messageActionStarGift') return;
-
-    const storage = this.appMessagesManager.getHistoryMessagesStorage(message.peerId);
-    this.appMessagesManager.modifyMessage(message, (message) => {
-      (message.action as MessageAction.messageActionStarGift).pFlags.converted = true;
-    }, storage);
-
-    this.rootScope.dispatchEvent('message_edit', {
-      storageKey: storage.key,
-      peerId: message.peerId,
-      mid: message.mid,
-      message
-    });
+    // * IntelGram Phase 2 kill-switch: a real gift is never converted into
+    // * real Stars from here; local gifts convert locally (85%) in Phase 3.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public async getPremiumGiftOptions(): Promise<MyPremiumGiftOption[]> {
@@ -623,29 +605,15 @@ export default class AppGiftsManager extends AppManager {
   }
 
   public upgradeStarGift(input: InputSavedStarGift, keepDetails: boolean) {
-    return this.apiManager.invokeApiSingleProcess({
-      method: 'payments.upgradeStarGift',
-      params: {
-        stargift: input,
-        keep_original_details: keepDetails
-      }
-    }).then((updates) => {
-      this.apiUpdatesManager.processUpdateMessage(updates);
-    });
+    // * IntelGram Phase 2 kill-switch: a real gift is never upgraded for
+    // * real Stars from here; local upgrades come with Phase 3.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public transferStarGift(input: InputSavedStarGift, toId: PeerId, fromId?: PeerId) {
-    return this.apiManager.invokeApiSingle('payments.transferStarGift', {
-      stargift: input,
-      to_id: this.appPeersManager.getInputPeerById(toId)
-    }).then((updates) => {
-      this.apiUpdatesManager.processUpdateMessage(updates);
-
-      if(fromId !== undefined) {
-        this.rootScope.dispatchEvent('star_gift_list_update', {peerId: fromId});
-      }
-      this.rootScope.dispatchEvent('star_gift_list_update', {peerId: toId});
-    });
+    // * IntelGram Phase 2 kill-switch: a real gift is never transferred from
+    // * here; local transfers come with Phase 3.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public async getResaleOptions(params: {
@@ -827,18 +795,8 @@ export default class AppGiftsManager extends AppManager {
     amount: StarsAmount
     duration: number
   }) {
-    await this.apiManager.invokeApiSingleProcess({
-      method: 'payments.sendStarGiftOffer',
-      params: {
-        peer: this.appPeersManager.getInputPeerById(options.peerId),
-        slug: options.slug,
-        price: options.amount,
-        duration: options.duration,
-        random_id: randomLong()
-      },
-      processResult: async(updates) => {
-        this.apiUpdatesManager.processUpdateMessage(updates)
-      }
-    });
+    // * IntelGram Phase 2 kill-switch: a real gift offer is never sent from
+    // * here; local offers come with Phase 3.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 }

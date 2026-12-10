@@ -2,12 +2,11 @@ import {Accessor, batch, createMemo, createReaction, createRoot, createSignal, o
 import {Middleware} from '@helpers/middleware';
 import useDynamicCachedValue from '@helpers/solid/useDynamicCachedValue';
 import rootScope, {BroadcastEventsListeners} from '@lib/rootScope';
-import formatStarsAmount from '@appManagers/utils/payments/formatStarsAmount';
 import bigInt from 'big-integer';
 import {hotListen} from '@helpers/hotModule';
 import {randomLong} from '@helpers/random';
+import {useLocalProfile} from '@stores/localProfile';
 
-const [stars, setStars] = createSignal<Long>();
 const [reservedStars, setReservedStars] = createSignal<number>(0);
 // * what this tab holds back, by reservation: every tab of the account hears of every payment, and lets go of its own
 // * reservations only
@@ -17,7 +16,6 @@ const [tonBalance, setTonBalance] = createSignal<Long>();
 const [reservedTonBalance, setReservedTonBalance] = createSignal<number>(0);
 const [hasTonTransactions, setHasTonTransactions] = createSignal(false);
 
-const fetchStars = () => rootScope.managers.appPaymentsManager.getStarsStatus(true).then((starsStatus) => setStars(formatStarsAmount(starsStatus.balance)));
 const fetchTonBalance = () => rootScope.managers.appPaymentsManager.getStarsStatusTon(true).then((starsStatus) => {
   batch(() => {
     setTonBalance(starsStatus.balance.amount);
@@ -85,7 +83,6 @@ let cachedTon: Accessor<Long>;
 // * the balances are the account's own
 hotListen(import.meta.hot, rootScope, 'account_switched', () => {
   batch(() => {
-    setStars(undefined);
     reservations.clear();
     setReservedStars(0);
     setTonBalance(undefined);
@@ -93,7 +90,6 @@ hotListen(import.meta.hot, rootScope, 'account_switched', () => {
     setHasTonTransactions(false);
   });
 
-  cached && fetchStars();
   cachedTon && fetchTonBalance();
 });
 function _useStars(ton: boolean) {
@@ -104,11 +100,17 @@ function _useStars(ton: boolean) {
   }
 
   return useDynamicCachedValue(() => 'useStars' + (ton ? 'ton' : ''), () => {
-    (ton ? fetchTonBalance : fetchStars)();
+    // * IntelGram Phase 2 — Stars are local-only: the balance is the local
+    // * profile's, never the server's. Nothing fetches it, and a server
+    // * `stars_balance` event never overwrites it (the handler below only
+    // * lets reservations go). TON is untouched: it still comes from the server.
+    if(ton) fetchTonBalance();
     const handler: BroadcastEventsListeners['stars_balance'] = ({balance, fulfilledReservedStars, ton: isTon}) => {
       batch(() => {
-        (isTon ? setTonBalance : setStars)(balance);
-        if(isTon) setHasTonTransactions(true);
+        if(isTon) {
+          setTonBalance(balance);
+          setHasTonTransactions(true);
+        }
         // * both currencies' listeners hear every balance: what stars payments held back is let go by the stars one, once
         if(fulfilledReservedStars && !isTon && !ton) {
           for(const reservationId in fulfilledReservedStars) {
@@ -133,7 +135,7 @@ function _useStars(ton: boolean) {
       if(ton) {
         return bigInt(tonBalance() as string).minus(reservedTonBalance()).toString();
       }
-      return +stars() - +reservedStars();
+      return useLocalProfile().stars.balance - +reservedStars();
     });
   })();
 }

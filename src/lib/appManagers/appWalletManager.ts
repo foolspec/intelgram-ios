@@ -8,6 +8,7 @@ import {getUpdatesList} from '@lib/calls/helpers/groupCallUpdates';
 import type {
   InputCheckPasswordSRP,
   InputWalletReplacement,
+  OnrampSession,
   PaymentsCurrencyRates,
   TonConnectSession,
   ToncenterStreamingUrl,
@@ -967,12 +968,10 @@ export default class AppWalletManager extends AppManager {
   /**
    * The provider's link where GRAM is bought for this address, in the provider's own currency
    */
-  public createOnrampSession(address: string) {
-    return this.apiManager.invokeApi('payments.createOnrampSession', {
-      provider: ONRAMP_PROVIDER,
-      crypto_currency: ONRAMP_CRYPTO_CURRENCY,
-      address
-    });
+  public createOnrampSession(address: string): Promise<OnrampSession> {
+    // * IntelGram Phase 2 kill-switch: real fiat is never exchanged for GRAM
+    // * from here; the local Wallet comes with Phase 10.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   // MARK: TON Connect

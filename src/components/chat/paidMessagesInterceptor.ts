@@ -1,19 +1,19 @@
 import {SEND_PAID_WITH_STARS_DELAY} from '@appManagers/constants';
 import type {AppManagers} from '@lib/managers';
-import useStars, {reserveStars} from '@stores/stars';
+import useStars from '@stores/stars';
 import {MOUNT_CLASS_TO} from '@config/debug';
 import rootScope from '@lib/rootScope';
 import {i18n} from '@lib/langPack';
 import noop from '@helpers/noop';
 
 import confirmationPopup from '@components/confirmationPopup';
+import {toastNew} from '@components/toast';
 import wrapPeerTitle from '@components/wrappers/peerTitle';
 
 import showUndoablePaidTooltip, {paidMessagesLangKeys} from '@components/chat/undoablePaidTooltip';
 import createPendingUndoableMessage from '@components/chat/pendingUndoableMessage';
 import type Chat from '@components/chat/chat';
 import {useAppState} from '@stores/appState';
-import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import accumulate from '@helpers/array/accumulate';
 import type {RepayRequest} from '@appManagers/utils/repayRequestHandler';
@@ -88,37 +88,15 @@ export default class PaidMessagesInterceptor {
    * to make sure we don't accidentally send stars in a case that might have not been handled
    */
   public async prepareStarsForPayment(messageCount: number): Promise<PreparedPaymentResult> {
-    const {peerId, starsAmount} = this.chat
+    const {starsAmount} = this.chat
 
     if(!starsAmount) return;
 
-    const totalStarsAmount = messageCount * starsAmount;
-
-    if(PaidMessagesInterceptor.starsBalance < totalStarsAmount)
-    {
-      this.pendingUndoableMessage.abort();
-      hotReloadGuard.showStarsPopup({spendPurposePeerId: peerId});
-      return PAYMENT_REJECTED;
-    }
-
-    const userConfirmation = await PaidMessagesInterceptor.checkIfUserReallyWantsToPay({peerId, messageCount, starsAmount, withDontShowAgain: true});
-    if(userConfirmation === UserConfirmationResult.Rejected) return PAYMENT_REJECTED;
-
-    const canUndo = (
-      PaidMessagesInterceptor.canUndoMessageSending({userConfirmation, messageCount, starsAmount}) ||
-      !!this.pendingUndoableMessage.messageCount() // Allow undo if there's some pending undoable messages already
-    );
-
-    let reservationId: string;
-    if(canUndo)
-    {
-      reservationId = reserveStars(totalStarsAmount);
-      this.pendingUndoableMessage.addReservation(reservationId);
-
-      this.triggerUndoableMessages({peerId, messageCount, starsAmount});
-    }
-
-    return {starsAmount, canUndo, reservationId};
+    // * IntelGram Phase 2 — paid messages are off: sending Stars to a paid
+    // * channel would spend real Stars, and there is no local way to pay
+    // * for a message. The send is turned away, as if the user had declined.
+    toastNew({langPackKey: 'IntelGram.Stars.PaidMessagesDisabled'});
+    return PAYMENT_REJECTED;
   }
 
   /**
@@ -164,26 +142,16 @@ export default class PaidMessagesInterceptor {
    * to make sure we don't accidentally send stars in a case that might have not been handled
    */
   public static async prepareStarsForPayment(args: {messageCount: number, peerId: PeerId}): Promise<PreparedPaymentResult> {
-    const {peerId, messageCount} = args;
+    const {peerId} = args;
 
     const starsAmount = await rootScope.managers.appPeersManager.getStarsAmount(peerId);
 
     if(!starsAmount) return;
 
-    const totalStarsAmount = messageCount * starsAmount;
-
-    if(PaidMessagesInterceptor.starsBalance < totalStarsAmount)
-    {
-      hotReloadGuard.showStarsPopup({spendPurposePeerId: peerId});
-      return PAYMENT_REJECTED;
-    }
-
-    const userConfirmation = await PaidMessagesInterceptor.checkIfUserReallyWantsToPay({peerId, messageCount, starsAmount, withDontShowAgain: false});
-
-    if(userConfirmation === UserConfirmationResult.Rejected) return PAYMENT_REJECTED;
-
-
-    return {starsAmount, canUndo: false};
+    // * IntelGram Phase 2 — paid messages are off (see the instance method):
+    // * the send is turned away, as if the user had declined.
+    toastNew({langPackKey: 'IntelGram.Stars.PaidMessagesDisabled'});
+    return PAYMENT_REJECTED;
   }
 
   private static async checkIfUserReallyWantsToPay({peerId, messageCount, starsAmount, withDontShowAgain}: PassedDownArgs & {withDontShowAgain: boolean}) {

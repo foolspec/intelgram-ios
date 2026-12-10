@@ -223,17 +223,9 @@ export default class AppPaymentsManager extends AppManager {
   }
 
   public launchPrepaidGiveaway(peerId: PeerId, id: Long, purpose: InputStorePaymentPurpose) {
-    return this.apiManager.invokeApiSingleProcess({
-      method: 'payments.launchPrepaidGiveaway',
-      params: {
-        peer: this.appPeersManager.getInputPeerById(peerId),
-        giveaway_id: id,
-        purpose
-      },
-      processResult: (updates) => {
-        this.apiUpdatesManager.processUpdateMessage(updates);
-      }
-    });
+    // * IntelGram Phase 2 kill-switch: a real prepaid giveaway is never
+    // * launched from here; local giveaways come with Phase 4.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public getStarsTopupOptions() {
@@ -394,24 +386,16 @@ export default class AppPaymentsManager extends AppManager {
   }
 
   public changeStarsSubscription(subscriptionId: string, canceled: boolean) {
-    return this.apiManager.invokeApiSingleProcess({
-      method: 'payments.changeStarsSubscription',
-      params: {
-        subscription_id: subscriptionId,
-        peer: this.getStarsOwnerInputPeer(),
-        canceled
-      }
-    });
+    // * IntelGram Phase 2 kill-switch: a real Stars subscription is never
+    // * cancelled, renewed or restored from here; local subscriptions come
+    // * with Phase 4.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public fulfillStarsSubscription(subscriptionId: string) {
-    return this.apiManager.invokeApiSingleProcess({
-      method: 'payments.fulfillStarsSubscription',
-      params: {
-        subscription_id: subscriptionId,
-        peer: this.getStarsOwnerInputPeer()
-      }
-    });
+    // * IntelGram Phase 2 kill-switch: a real Stars subscription is never
+    // * fulfilled from here; local subscriptions come with Phase 4.
+    return Promise.reject(makeError('PAYMENT_DISABLED'));
   }
 
   public sendStarsForm(
@@ -467,6 +451,12 @@ export default class AppPaymentsManager extends AppManager {
   }
 
   private onUpdateStarsBalance = (update: Update.updateStarsBalance) => {
+    // * IntelGram Phase 2 — Stars are local-only: a server balance push must
+    // * never clobber the local balance. TON still comes from the server.
+    if(update.balance._ !== 'starsTonAmount') {
+      return;
+    }
+
     const isTon = update.balance._ === 'starsTonAmount';
     const starsStatus = isTon ? this.starsStatusTon : this.starsStatus;
     if(!starsStatus || starsStatus instanceof Promise) {

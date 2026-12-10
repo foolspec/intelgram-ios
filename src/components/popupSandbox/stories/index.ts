@@ -6,6 +6,7 @@ import './pickers';
 import './premium';
 import './chat';
 import './payments';
+import './localStars';
 import './transactions';
 import './transactionSubscriptions';
 import './gifts';
