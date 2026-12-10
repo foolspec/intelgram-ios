@@ -15,6 +15,7 @@ import rootScope from '@lib/rootScope';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import debounce from '@helpers/schedulers/debounce';
 import useLocalProfile, {clearLocalProfile, startCloning, stopCloning, updateLocalProfile} from '@stores/localProfile';
+import {useDisguiseRevealed} from '@stores/disguise';
 import {fileToAvatarDataUrl} from '@lib/intelgram/localPhoto';
 import {buildCloneOverride, cloneProfilePhoto} from '@lib/intelgram/localProfileClone';
 import type {LocalBadgeOverride, LocalProfileOverride} from '@lib/intelgram/localProfile';
@@ -106,6 +107,9 @@ const IntelGramLocalProfileTab = () => {
   let usernameField: UsernameInputField;
 
   return (
+    // * IntelGram Disguise — the editors stay out while hidden, even when the
+    // * tab is reached straight from Settings search
+    <Show when={() => useDisguiseRevealed()}>
     <>
       <Section name="IntelGramLocalProfile.MyProfile" caption="IntelGramLocalProfile.MyProfileCaption">
         <Row>
@@ -389,6 +393,7 @@ const IntelGramLocalProfileTab = () => {
         </div>
       </Section>
     </>
+    </Show>
   );
 };
 

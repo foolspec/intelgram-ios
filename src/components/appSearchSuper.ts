@@ -5,6 +5,7 @@ import {logger} from '@lib/logger';
 import rootScope from '@lib/rootScope';
 import {commitSearchGroups, createSearchGroup, destroySearchRows, getSearchTransitionDuration, SearchGroup, SearchGroupType} from '@components/searchGroup';
 import {getLocalProfileSnapshot} from '@stores/localProfile';
+import {getDisguiseRevealed} from '@stores/disguise';
 import type {LocalProfileOverride} from '@lib/intelgram/localProfile';
 import {horizontalMenu} from '@components/horizontalMenu';
 import LazyLoadQueue from '@components/lazyLoadQueue';
@@ -1973,6 +1974,11 @@ export default class AppSearchSuper {
    * or local phone matches too.
    */
   private async findLocalPeerByIdOrPhone(query: string): Promise<PeerId | undefined> {
+    // * IntelGram Disguise — no finding by local UID or phone while hidden
+    if(!getDisguiseRevealed()) {
+      return undefined;
+    }
+
     const digits = query.replace(/\D/g, '');
     if(!digits) {
       return undefined;

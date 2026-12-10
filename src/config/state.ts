@@ -671,6 +671,7 @@ export const STATE_INIT: State = {
   // * the `State` type on `STATE_INIT` catches a missing or extra field.
   localProfile: {
     userId: undefined,
+    disguiseRevealed: undefined,
     self: {},
     peers: {},
     cloning: undefined,

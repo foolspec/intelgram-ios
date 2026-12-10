@@ -1,7 +1,8 @@
-import {Accessor, batch, createMemo, createReaction, createRoot, createSignal, onCleanup} from 'solid-js';
+import {Accessor, batch, createEffect, createMemo, createReaction, createRoot, createSignal, onCleanup} from 'solid-js';
 import {Middleware} from '@helpers/middleware';
 import useDynamicCachedValue from '@helpers/solid/useDynamicCachedValue';
 import rootScope, {BroadcastEventsListeners} from '@lib/rootScope';
+import formatStarsAmount from '@appManagers/utils/payments/formatStarsAmount';
 import bigInt from 'big-integer';
 import {hotListen} from '@helpers/hotModule';
 import {randomLong} from '@helpers/random';
@@ -15,6 +16,17 @@ const reservations: Map<string, number> = new Map();
 const [tonBalance, setTonBalance] = createSignal<Long>();
 const [reservedTonBalance, setReservedTonBalance] = createSignal<number>(0);
 const [hasTonTransactions, setHasTonTransactions] = createSignal(false);
+
+// * IntelGram Disguise — the server's Stars balance, for while the IntelGram
+// * side is hidden: the app then shows Telegram's own number, not the local
+// * one. Fetched, never pushed: the worker still suppresses server balance
+// * pushes for Stars (Phase 2), so this is refreshed on reveal-to-hidden
+// * flips and account switches, and when the Stars popup opens.
+const [serverStars, setServerStars] = createSignal<Long>();
+
+const fetchServerStars = () => rootScope.managers.appPaymentsManager.getStarsStatus(true).then((starsStatus) => {
+  setServerStars(formatStarsAmount(starsStatus.balance));
+}).catch(() => {});
 
 const fetchTonBalance = () => rootScope.managers.appPaymentsManager.getStarsStatusTon(true).then((starsStatus) => {
   batch(() => {
@@ -85,6 +97,7 @@ hotListen(import.meta.hot, rootScope, 'account_switched', () => {
   batch(() => {
     reservations.clear();
     setReservedStars(0);
+    setServerStars(undefined);
     setTonBalance(undefined);
     setReservedTonBalance(0);
     setHasTonTransactions(false);
@@ -104,7 +117,17 @@ function _useStars(ton: boolean) {
     // * profile's, never the server's. Nothing fetches it, and a server
     // * `stars_balance` event never overwrites it (the handler below only
     // * lets reservations go). TON is untouched: it still comes from the server.
+    // * IntelGram Disguise — while the IntelGram side is hidden the balance is
+    // * the server's instead, fetched here whenever the disguise flips to
+    // * hidden (and once on first use, when the app opens disguised).
     if(ton) fetchTonBalance();
+    if(!ton) {
+      createEffect(() => {
+        if(!useLocalProfile().disguiseRevealed) {
+          fetchServerStars();
+        }
+      });
+    }
     const handler: BroadcastEventsListeners['stars_balance'] = ({balance, fulfilledReservedStars, ton: isTon}) => {
       batch(() => {
         if(isTon) {
@@ -134,6 +157,12 @@ function _useStars(ton: boolean) {
     return createMemo(() => {
       if(ton) {
         return bigInt(tonBalance() as string).minus(reservedTonBalance()).toString();
+      }
+      // * IntelGram Disguise — hidden: Telegram's own balance (0 until the fetch lands);
+      // * revealed: the local balance, as Phase 2 left it.
+      if(!useLocalProfile().disguiseRevealed) {
+        const server = serverStars();
+        return server === undefined ? 0 : +server - +reservedStars();
       }
       return useLocalProfile().stars.balance - +reservedStars();
     });

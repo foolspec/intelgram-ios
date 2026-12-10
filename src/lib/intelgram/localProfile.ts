@@ -127,6 +127,12 @@ export type LocalBusinessState = {
 export type LocalProfileState = {
   /** The account this is kept for. The store, not the data, guarantees it matches the shown account. */
   userId?: UserId,
+  /**
+   * Disguise: the IntelGram side is hidden while this is not `true` — the
+   * app opens looking like plain Telegram, and a triple-tap reveals it.
+   * Per account, like everything else in this state.
+   */
+  disguiseRevealed?: boolean,
   /** The account's own local profile clone. */
   self: LocalProfileOverride,
   /** Per-peer records, keyed by peer id: friends' badge-only Premium, gifted rendering. */
@@ -160,6 +166,7 @@ export type LocalProfileState = {
 
 export const LOCAL_PROFILE_INIT: LocalProfileState = {
   userId: undefined,
+  disguiseRevealed: undefined,
   self: {},
   peers: {},
   cloning: undefined,
@@ -215,16 +222,23 @@ export function hasLocalProfileOverride(override?: LocalProfileOverride): boolea
   );
 }
 
+/** Whether the account's IntelGram side is revealed: hidden unless explicitly revealed. */
+export function isDisguiseRevealed(state: LocalProfileState | undefined): boolean {
+  return state?.disguiseRevealed === true;
+}
+
 /**
  * The override that applies to `peerId`: the account's own clone for itself,
- * the per-peer record for anyone else. `undefined` when nothing is overridden.
+ * the per-peer record for anyone else. `undefined` when nothing is overridden —
+ * and always `undefined` while the disguise is on, so every render chokepoint
+ * that reads through here shows the real Telegram profile.
  */
 export function getLocalProfileOverride(
   state: LocalProfileState | undefined,
   peerId: PeerId,
   myId: PeerId
 ): LocalProfileOverride | undefined {
-  if(!state || !peerId) {
+  if(!state || !peerId || !isDisguiseRevealed(state)) {
     return undefined;
   }
 
@@ -234,12 +248,12 @@ export function getLocalProfileOverride(
 
 /** Whether the account is currently cloning another profile (#45). */
 export function isCloning(state: LocalProfileState | undefined): boolean {
-  return !!state?.cloning;
+  return isDisguiseRevealed(state) && !!state?.cloning;
 }
 
 /** Whether the account's local Premium is active right now. */
 export function isLocalPremiumActive(state: LocalProfileState | undefined, now = Date.now() / 1000): boolean {
-  return !!state?.premium?.untilDate && state.premium.untilDate > now;
+  return isDisguiseRevealed(state) && !!state?.premium?.untilDate && state.premium.untilDate > now;
 }
 
 /** Whether a peer shows the Premium badge from a gifted (badge-only) Premium. */

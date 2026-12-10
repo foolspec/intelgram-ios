@@ -12,6 +12,7 @@ import showLocalStarsWithdrawal from '@components/popups/localStarsWithdrawal';
 import {LOCAL_STARS_TOPUP_OPTIONS, LOCAL_STARS_QUESTS, computeLocalStarsProceeds, localStarsEarningsByDay, isLocalStarsQuestClaimed, type LocalStarsQuestId} from '@lib/intelgram/localStars';
 import {claimLocalStarsQuest} from '@stores/localStars';
 import {getLocalProfileSnapshot, useLocalProfile} from '@stores/localProfile';
+import {getDisguiseRevealed, useDisguiseRevealed} from '@stores/disguise';
 import type {LocalStarsLedgerEntry} from '@lib/intelgram/localProfile';
 import {getLabelDate, getLabelTime} from '@lib/tchart/format';
 import themeController from '@helpers/themeController';
@@ -375,7 +376,8 @@ export function StarsTransactionsList(props: {
         // * with the server's by date, newest first. Later pages append the
         // * server's older entries after them.
         const dated = transactions.map((transaction, index) => ({date: transaction.date, element: rendered[index]}));
-        if(!offset && !props.ton && !props.peerId) {
+        // * IntelGram Disguise — the local ledger stays out of the history while hidden
+        if(!offset && !props.ton && !props.peerId && getDisguiseRevealed()) {
           const localEntries = getLocalProfileSnapshot().stars.ledger
             .filter((entry) => inbound === undefined || (inbound ? entry.amount > 0 : entry.amount < 0))
             .map((entry) => ({date: entry.date, element: renderLocalStarsLedgerEntry(entry, props.middleware)}));
@@ -778,7 +780,11 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
       subtitle = i18n(purchaseBlocked ? 'StarsPurchaseUnavailable' : 'TelegramStarsInfo');
     }
 
+    // * IntelGram Disguise — the top-up packages are the local checkout's way
+    // * in, so they stay out while hidden; the TON top-up is Telegram's own
+    // * and stays, as it does on every other Stars screen.
     const firstSection = !purchaseBlocked && (
+      <Show when={() => options.ton || useDisguiseRevealed()}>
       <Section caption={options.ton ? 'Stars.Transaction.GramTOS' : 'Stars.TOS'}>
         <div class="popup-stars-options" style={{height: (displayingRows() * 79 + (displayingRows() - 1) * 8) + 'px'}}>
           <Show when={options.ton}>
@@ -860,6 +866,7 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
           />
         </GrowHeightReveal>
       </Section>
+      </Show>
     );
 
     let subscriptionsOffset: string;
@@ -907,6 +914,8 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
     const restSection = (
       <>
         {appConfig$.stars_gifts_enabled && !options.ton && !purchaseBlocked && (
+          // * IntelGram Disguise — gifting Stars goes through the local checkout, so this stays out while hidden
+          <Show when={() => useDisguiseRevealed()}>
           <Section>
             <Button
               class="btn-primary btn-transparent primary"
@@ -926,10 +935,11 @@ export default function showStarsPopup(options: PopupStarsOptions = {}) {
               }}
             />
           </Section>
+          </Show>
         )}
         {!!subscriptionsLoader().count && subscriptionsSection}
-        {!options.ton && <LocalStarsEarnSection />}
-        {!options.ton && <LocalStarsStatisticsSection />}
+        {!options.ton && <Show when={() => useDisguiseRevealed()}><LocalStarsEarnSection /></Show>}
+        {!options.ton && <Show when={() => useDisguiseRevealed()}><LocalStarsStatisticsSection /></Show>}
         {transactionsSection}
       </>
     );

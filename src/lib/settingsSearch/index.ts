@@ -13,6 +13,7 @@ import {
   settingsSearchVersion
 } from './registry';
 import type {SettingsSearchEntryKind} from './types';
+import {getDisguiseRevealed} from '@stores/disguise';
 
 /**
  * Synonyms live in the language pack, not in the build-time index: a row titled
@@ -204,7 +205,9 @@ export function searchSettings(query: string): SettingsSearchItem[] {
       a.depth - b.depth ||
       titles.get(a.id).localeCompare(titles.get(b.id));
   })
-  .map(({id}) => items.get(id));
+  .map(({id}) => items.get(id))
+  // * IntelGram Disguise — the local-profile section stays out of results while hidden
+  .filter((item) => item.sectionId !== 'AppIntelGramLocalProfileTab' || getDisguiseRevealed());
 
   // Same-category results end up in one run, categories ordered by their best
   // match — that run is what the list draws under a single category icon, led by
@@ -224,7 +227,9 @@ export function searchSettings(query: string): SettingsSearchItem[] {
 /** What the list shows before anything is typed. */
 export function getSettingsSearchSuggestions(recentIds: string[]): SettingsSearchItem[] {
   ensureBuilt();
-  return recentIds.map((id) => items.get(id)).filter(Boolean);
+  return recentIds.map((id) => items.get(id)).filter(Boolean)
+  // * IntelGram Disguise — the local-profile section stays out of suggestions while hidden
+  .filter((item) => item.sectionId !== 'AppIntelGramLocalProfileTab' || getDisguiseRevealed());
 }
 
 export function getSettingsSearchTitle(item: SettingsSearchItem) {

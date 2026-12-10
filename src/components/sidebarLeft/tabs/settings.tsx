@@ -17,6 +17,7 @@ import showMyQrCodePopup from '@components/popups/myQrCode';
 import showSendGiftPicker from '@components/popups/sendGiftPicker';
 import {formatNanoton} from '@helpers/paymentsWrapCurrencyAmount';
 import showLogOutPopup from '@components/popups/logOut';
+import {getDisguiseRevealed} from '@stores/disguise';
 import askQuestion, {openTelegramFaq} from '@components/askQuestion';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
 import {usePromiseCollector} from '@components/solidJsTabs/promiseCollector';
@@ -254,8 +255,9 @@ const Settings = () => {
     makeSubTabConfig('limit_folders_filled', 'AccountSettings.Filters', hotReloadGuard.tabs.AppChatFoldersTab, tab),
     makeSubTabConfig('reactions_filled', 'StickersName', hotReloadGuard.tabs.AppStickersAndEmojiTab, tab),
     makeSubTabConfig('speaker_filled', 'AccountSettings.SpeakersAndCamera', hotReloadGuard.tabs.AppSpeakersAndCameraTab, tab),
-    // * IntelGram Phase 1: the local profile editors (local-only, per account)
-    makeSubTabConfig('edit', 'IntelGramLocalProfile.Title', hotReloadGuard.tabs.AppIntelGramLocalProfileTab, tab)
+    // * IntelGram Phase 1: the local profile editors (local-only, per account) —
+    // * hidden while the disguise is on; a triple-tap reveals them
+    ...(getDisguiseRevealed() ? [makeSubTabConfig('edit', 'IntelGramLocalProfile.Title', hotReloadGuard.tabs.AppIntelGramLocalProfileTab, tab)] : [])
   ];
 
   const onSubTabClick = (item: SubTabConfig) => async() => {

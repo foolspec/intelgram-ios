@@ -63,6 +63,7 @@ import {useAppSettings, setAppSettingsSilent} from '@stores/appSettings';
 import {isUserCollapsedLeft} from '@helpers/updateColumnWidths';
 import {useMediaSizes} from '@helpers/mediaSizes';
 import useHasFoldersSidebar, {useIsSidebarCollapsed} from '@stores/foldersSidebar';
+import {attachDisguiseTripleTap} from '@stores/disguise';
 import appNavigationController from '@components/appNavigationController';
 import {preventCrossTabDynamicImportDeadlock} from '@helpers/preventDeadlock';
 import appChatBackground from '@components/chat/bubbles/chatBackground';
@@ -440,6 +441,7 @@ if(import.meta.env.DEV || import.meta.env.VITE_PREVIEW) {
   toggleAttributePolyfill();
   replaceChildrenPolyfill();
   setManifest();
+  attachDisguiseTripleTap(); // * IntelGram Disguise: three quick taps anywhere flip the hidden side
   setViewportHeightListeners();
   setWorkerProxy; // * just to import
   listenForWindowPrint();
